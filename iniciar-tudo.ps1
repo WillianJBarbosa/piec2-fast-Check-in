@@ -1,7 +1,7 @@
 <#
-  Sobe tudo para teste local: API, OCR, facial e painel, cada um na sua janela.
+  Sobe tudo para teste local: API, OCR, facial, painel e totem, cada um na sua janela.
   Uso (na pasta do repositorio):
-      .\iniciar-tudo.ps1               # sobe os 4
+      .\iniciar-tudo.ps1               # sobe tudo
       .\iniciar-tudo.ps1 -SemServicos  # so API e painel (testa login e telas)
   Na primeira vez cria o arquivo .env (ignorado pelo git) com chaves aleatorias.
   Para parar: feche as janelas abertas.
@@ -85,8 +85,19 @@ if (-not $SemServicos) {
 # 5) Painel (instala as dependencias na primeira vez)
 $painel = Join-Path $raiz 'painel-fast-checkin'
 if (Test-Path $painel) {
-    Abrir-Janela 'Painel' $painel 'if (-not (Test-Path node_modules)) { npm install }; npm run dev'
+    Abrir-Janela 'Painel' $painel 'if (-not (Test-Path node_modules)) { npm.cmd install }; npm.cmd run dev'
     Write-Host 'Quando o painel estiver pronto, abra http://localhost:5173 (a API leva cerca de 30 s para subir).'
 } else {
     Write-Warning 'Pasta painel-fast-checkin nao encontrada.'
+}
+
+# 6) Totem do hospede (precisa do .env do totem com o usuario de perfil Totem)
+$totem = Join-Path $raiz 'totem-fast-checkin'
+if (Test-Path $totem) {
+    if (Test-Path (Join-Path $totem '.env')) {
+        Abrir-Janela 'Totem' $totem 'if (-not (Test-Path node_modules)) { npm.cmd install }; npm.cmd run dev'
+        Write-Host 'Totem em http://localhost:5174 (permita a camera).'
+    } else {
+        Write-Warning 'Totem nao iniciado: copie totem-fast-checkin\.env.example para .env e preencha o usuario Totem (crie-o no painel, em Usuarios).'
+    }
 }
