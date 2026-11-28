@@ -238,12 +238,12 @@ export function Usuarios() {
       <form onSubmit={async (e) => { e.preventDefault(); if (await rodar(() => api('/users', { method: 'POST', body: f }))) setF({ username: '', password: '', role: 'RECEPCIONISTA' }); }} className="mb-6 grid gap-4 rounded border border-tinta/15 bg-white p-5 md:grid-cols-4">
         <Rotulo t="Usuário (3 a 60 caracteres)"><input required minLength={3} value={f.username} onChange={set('username')} className={campo} /></Rotulo>
         <Rotulo t="Senha (mínimo 8)"><input required type="password" minLength={8} value={f.password} onChange={set('password')} className={campo} /></Rotulo>
-        <Rotulo t="Perfil"><select value={f.role} onChange={set('role')} className={campo}><option value="RECEPCIONISTA">Recepcionista</option><option value="ADMIN">Administrador</option></select></Rotulo>
+        <Rotulo t="Perfil"><select value={f.role} onChange={set('role')} className={campo}><option value="RECEPCIONISTA">Recepcionista</option><option value="TOTEM">Totem (autoatendimento)</option><option value="ADMIN">Administrador</option></select></Rotulo>
         <div className="self-end"><Botao disabled={ocupado}>Criar usuário</Botao></div>
         <div className="md:col-span-4"><Erro m={erro} /></div>
       </form>
       <Tabela cols={['Usuário', 'Perfil', 'Situação', 'Criado em', '']} vazio="Nenhum usuário."
-        linhas={lista.map((u) => [u.username, u.role === 'ADMIN' ? 'Administrador' : 'Recepcionista', u.active ? 'Ativo' : 'Desativado', new Date(u.createdAt).toLocaleString('pt-BR'),
+        linhas={lista.map((u) => [u.username, ({ ADMIN: 'Administrador', TOTEM: 'Totem' }[u.role] ?? 'Recepcionista'), u.active ? 'Ativo' : 'Desativado', new Date(u.createdAt).toLocaleString('pt-BR'),
           u.active && <Botao key="x" cor="claro" disabled={ocupado} onClick={() => confirm(`Desativar ${u.username}?`) && rodar(() => api(`/users/${u.id}`, { method: 'DELETE' }))}>Desativar</Botao>])} />
     </>
   );
