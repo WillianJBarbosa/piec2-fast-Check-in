@@ -15,6 +15,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Regras de acesso: sem token a API responde 401; com o perfil errado, 403.
+ * A ordem das regras importa: vale a primeira que combina.
  * Somente /api/v1/health e o login são públicos.
  */
 @Configuration
@@ -29,8 +30,15 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/api/v1/health", "/api/v1/auth/login").permitAll()
                         .requestMatchers("/api/v1/users/**", "/api/v1/audit/**", "/api/v1/privacy/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/hotels/**").hasAnyRole("ADMIN", "RECEPCIONISTA")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/hotels/**").hasAnyRole("ADMIN", "RECEPCIONISTA", "TOTEM")
                         .requestMatchers("/api/v1/hotels/**").hasRole("ADMIN")
+                        // TOTEM: somente o que o check-in do hóspede usa. Não lista, não apaga e não confirma nada.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/stays", "/api/v1/guests", "/api/v1/fnrh-registrations",
+                                "/api/v1/fnrh-registrations/from-document", "/api/v1/fnrh-registrations/*/face-check",
+                                "/api/v1/guests/*/consents")
+                        .hasAnyRole("ADMIN", "RECEPCIONISTA", "TOTEM")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/fnrh-registrations/*").hasAnyRole("ADMIN", "RECEPCIONISTA", "TOTEM")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/guests/*").hasAnyRole("ADMIN", "RECEPCIONISTA", "TOTEM")
                         .requestMatchers("/api/v1/guests/**", "/api/v1/stays/**", "/api/v1/fnrh-registrations/**")
                         .hasAnyRole("ADMIN", "RECEPCIONISTA")
                         .anyRequest().authenticated())
