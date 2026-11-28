@@ -1,0 +1,6 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body { @apply bg-marmore font-sans text-tinta antialiased select-none; }
+input, select { @apply select-text; }

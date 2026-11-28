@@ -1,0 +1,16 @@
+import { analisar, movimento, avaliar, moldura, LIMITES } from './src/qualidade.js';
+const W=320,H=200;
+const img=(f)=>{const d=new Uint8ClampedArray(W*H*4);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const v=f(x,y);const i=(y*W+x)*4;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}return d;};
+const xadrez=img((x,y)=>((x>>2)+(y>>2))%2?220:60);
+const liso=img(()=>200); const escuro=img((x,y)=>((x>>2)+(y>>2))%2?40:10); const claro=img((x,y)=>((x>>2)+(y>>2))%2?255:235);
+const a=analisar(xadrez,W,H), b=analisar(liso,W,H), c=analisar(escuro,W,H), d=analisar(claro,W,H);
+const ok=(c,m)=>{console.log((c?'OK  ':'FALHOU ')+m); if(!c) process.exitCode=1;};
+ok(a.nitidez>LIMITES.nitidezMin,'detalhe nítido passa no foco ('+a.nitidez.toFixed(0)+')');
+ok(b.nitidez<LIMITES.nitidezMin,'imagem lisa reprova no foco ('+b.nitidez.toFixed(0)+')');
+ok(avaliar(a,a.cinza).pronto,'quadro nítido, claro e parado fica pronto');
+ok(!avaliar(a,b.cinza).firme,'quadro muito diferente do anterior não é firme');
+ok(avaliar(c,c.cinza).pouca && !avaliar(c,c.cinza).luz,'imagem escura reprova na luz');
+ok(avaliar(d,d.cinza).muita,'imagem estourada reprova na luz');
+ok(movimento(a.cinza,a.cinza)===0 && movimento(a.cinza,new Uint8ClampedArray(3))===Infinity,'movimento: igual = 0, tamanhos diferentes = infinito');
+const m=moldura(1280,720); ok(Math.abs(m.w/m.h-85.6/54)<1e-9 && m.x>0 && m.y>=0 && m.x+m.w<=1280 && m.y+m.h<=720,'moldura cabe no vídeo e mantém a proporção '+JSON.stringify({x:Math.round(m.x),y:Math.round(m.y),w:Math.round(m.w),h:Math.round(m.h)}));
+const m2=moldura(640,640); ok(m2.y>=0 && m2.y+m2.h<=640,'moldura cabe em vídeo quadrado');
