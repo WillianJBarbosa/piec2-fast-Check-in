@@ -113,7 +113,9 @@ def _achar_nascimento(linhas, hoje=None):
 
 
 # ----------------------------------------------------------------- nome
-_ROTULO_NOME = re.compile(r"^\s*NOME(\s+[EÉ]\s+SOBRE\s*NOME|\s+COMPLETO)?(\s*[/:\-]\s*NAME)?\s*[:\-]?")
+# O OCR costuma errar a última letra do rótulo (NOMI, NOMF, N0ME): aceita essas variações.
+_ROTULO_NOME = re.compile(r"^\s*N[O0]M[EI1LF](\s+[EÉ]\s+SOBRE\s*NOME|\s+COMPLETO)?(\s*[/:\-]\s*NAME)?\s*[:\-]?")
+_ROTULO_NOME_COLADO = re.compile(r"^\s*N[O0]M[EI1LF]\b[:\-]?\s+(?=\S+\s+\S)", re.IGNORECASE)
 _OUTRO_NOME = re.compile(r"SOCIAL|\bPAI\b|\bMAE\b|\bPAIS\b|FILIACAO")
 
 
@@ -132,6 +134,7 @@ def _parece_nome(linha):
 
 
 def _limpar_nome(texto):
+    texto = _ROTULO_NOME_COLADO.sub("", texto)  # rótulo lido junto com o nome
     texto = re.sub(r"[^A-Za-zÀ-ÿ'\- ]", " ", texto)
     return re.sub(r"\s+", " ", texto).strip().upper()
 
