@@ -43,6 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -65,6 +66,7 @@ class FacialApiTest {
 
     private static final byte[] DOCUMENT = "foto-do-documento-ficticia".getBytes(StandardCharsets.UTF_8);
     private static final byte[] SELFIE = "selfie-ficticia".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] MOVEMENT = "selfie-virada-ficticia".getBytes(StandardCharsets.UTF_8);
 
     @Autowired
     private MockMvc mockMvc;
@@ -134,6 +136,14 @@ class FacialApiTest {
                 .content(body));
     }
 
+    private ResultActions faceCheckWithMovement(String movementImage) throws Exception {
+        String body = "{\"documentImage\":\"" + b64(DOCUMENT) + "\",\"selfieImage\":\"" + b64(SELFIE)
+                + "\",\"movementImage\":\"" + movementImage + "\"}";
+        return mockMvc.perform(post("/api/v1/fnrh-registrations/" + fnrhId + "/face-check")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
     private ResultActions faceCheck() throws Exception {
         return faceCheck(fnrhId, b64(DOCUMENT), b64(SELFIE));
     }
@@ -144,6 +154,39 @@ class FacialApiTest {
 
     private void facialServiceAnswers(FacialResult result, Double ratio, String reason) {
         when(facialClient.compare(any(), any())).thenReturn(new FacialComparison(result, ratio, reason, "ArcFace"));
+    }
+
+    @Test
+    void movementSelfieIsForwardedForTheLivenessCheck() throws Exception {
+        when(facialClient.compare(any(), any(), any())).thenReturn(new FacialComparison(
+                FacialResult.REVISAR, 0.5, "prova de vida: não houve movimento entre as duas fotos", "ArcFace"));
+
+        faceCheckWithMovement(b64(MOVEMENT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("REVISAR"))
+                .andExpect(jsonPath("$.reason").value("prova de vida: não houve movimento entre as duas fotos"))
+                .andExpect(jsonPath("$.needsReview").value(true));
+
+        verify(facialClient).compare(DOCUMENT, SELFIE, MOVEMENT);
+    }
+
+    @Test
+    void withoutMovementSelfieTheTwoImageComparisonIsUsed() throws Exception {
+        facialServiceAnswers(FacialResult.COMPATIVEL, 0.5, null);
+
+        faceCheck().andExpect(status().isOk());
+
+        verify(facialClient).compare(DOCUMENT, SELFIE);
+        verify(facialClient, never()).compare(any(), any(), any());
+    }
+
+    @Test
+    void invalidMovementImageIsRejectedBeforeCallingTheService() throws Exception {
+        faceCheckWithMovement("isto não é base64!!")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.details", hasItem("codigo: IMAGEM_INVALIDA")));
+
+        verifyNoInteractions(facialClient);
     }
 
     @Test
