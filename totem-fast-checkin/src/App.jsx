@@ -202,17 +202,19 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="bg-noite px-6 py-5 text-white">
-        <ol className="mx-auto flex max-w-4xl justify-between">
+      <header className="bg-noite px-3 py-4 text-white sm:px-6 sm:py-5">
+        <ol className="mx-auto flex max-w-4xl justify-between gap-1">
           {passos.map(([id, nome], i) => (
-            <li key={id} aria-current={i === idx ? 'step' : undefined} className={`flex flex-col items-center gap-1 text-lg font-bold ${i === idx ? 'text-latao' : i < idx ? 'text-white' : 'text-white/40'}`}>
-              {ICONE_PASSO[id]}{nome}
+            <li key={id} aria-current={i === idx ? 'step' : undefined} aria-label={nome} className={`flex min-w-0 flex-1 flex-col items-center gap-1 text-center text-base font-bold leading-tight sm:text-lg ${i === idx ? 'text-latao' : i < idx ? 'text-white' : 'text-white/40'}`}>
+              {ICONE_PASSO[id]}
+              {/* No celular só o passo atual mostra o nome; em tela grande todos mostram. */}
+              <span className={i === idx ? '' : 'hidden sm:inline'}>{nome}</span>
             </li>
           ))}
         </ol>
       </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center gap-8 px-6 py-10">
+      <main className={`mx-auto flex w-full max-w-4xl flex-1 flex-col items-center gap-8 px-6 pt-10 ${etapa === 'conferir' ? 'pb-4' : 'pb-40'}`}>
         {etapa === 'consent' && (<>
           <Svg nome="cadeado" className="h-28 w-28 text-noite" />
           <h1 className="text-5xl font-extrabold text-noite">Antes de começar</h1>
