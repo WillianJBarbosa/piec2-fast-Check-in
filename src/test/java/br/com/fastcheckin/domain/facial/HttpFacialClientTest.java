@@ -23,6 +23,7 @@ class HttpFacialClientTest {
 
     private static final byte[] DOCUMENT = "foto-do-documento-ficticia".getBytes(StandardCharsets.UTF_8);
     private static final byte[] SELFIE = "selfie-ficticia".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] MOVEMENT = "selfie-virada-ficticia".getBytes(StandardCharsets.UTF_8);
 
     private static final String OK_BODY =
             "{\"resultado\":\"revisar\",\"precisa_revisao\":true,\"modelo\":\"ArcFace\",\"razao\":0.93}";
@@ -103,6 +104,20 @@ class HttpFacialClientTest {
         assertThat(comparison.ratio()).isEqualTo(0.93);
         assertThat(comparison.model()).isEqualTo("ArcFace");
         assertThat(comparison.needsReview()).isTrue();
+    }
+
+    @Test
+    void sendsTheMovementSelfieOnlyWhenThereIsOne() throws Exception {
+        start(200, OK_BODY, 0);
+        HttpFacialClient client = client("", 5);
+
+        client.compare(DOCUMENT, SELFIE);
+        assertThat(objectMapper.readTree(receivedBody.get()).has("movimento")).isFalse();
+
+        client.compare(DOCUMENT, SELFIE, MOVEMENT);
+        JsonNode sent = objectMapper.readTree(receivedBody.get());
+        assertThat(Base64.getDecoder().decode(sent.path("movimento").asText())).isEqualTo(MOVEMENT);
+        assertThat(Base64.getDecoder().decode(sent.path("selfie").asText())).isEqualTo(SELFIE);
     }
 
     @Test

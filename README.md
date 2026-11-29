@@ -114,6 +114,7 @@ A API usa login com token JWT. Só `GET /api/v1/health` e `POST /api/v1/auth/log
 | --- | --- |
 | `ADMIN` | tudo: hotéis, usuários, hóspedes, estadias e FNRH |
 | `RECEPCIONISTA` | consultar hotéis e operar hóspedes, estadias e FNRH; não cria hotel nem gerencia usuários |
+| `TOTEM` | autoatendimento (M18): lê hotéis, cria estadia, hóspede e ficha (inclusive pela foto do documento), registra o consentimento, compara o rosto, atualiza o hóspede que acabou de criar e consulta a situação de uma ficha pelo id. **Não** lista, apaga nem confirma nada, e não acessa usuários, auditoria nem retenção. As credenciais do totem ficam no navegador, por isso use este perfil e não o de recepcionista |
 
 Variáveis novas (veja `.env.example`). Sem `JWT_SECRET` a aplicação **não inicia**.
 
@@ -216,7 +217,7 @@ Limitação: se o mesmo hóspede for lido duas vezes para a mesma estadia, são 
 
 A API chama o serviço facial (`facial-servico/`, que reaproveita o protótipo da M10) para comparar o rosto da **foto do documento** com o de uma **selfie**. O resultado é `COMPATIVEL`, `REVISAR` ou `DIFERENTE`. **O sistema nunca barra o hóspede sozinho**: só `COMPATIVEL` segue direto, e nos outros dois o recepcionista confere pessoalmente e segue. Rosto é dado biométrico (LGPD).
 
-`POST /api/v1/fnrh-registrations/{id}/face-check` com JSON `{"documentImage": "<Base64>", "selfieImage": "<Base64>"}` (JPEG, PNG, WEBP ou BMP; JSON em vez de multipart para nada ir para o disco). Funciona para ADMIN e RECEPCIONISTA. O painel (M16) e o totem (M18) reenviam a foto do documento, porque a API não guarda imagens.
+`POST /api/v1/fnrh-registrations/{id}/face-check` com JSON `{"documentImage": "<Base64>", "selfieImage": "<Base64>"}` (JPEG, PNG, WEBP ou BMP; JSON em vez de multipart para nada ir para o disco). Funciona para ADMIN, RECEPCIONISTA e TOTEM. O painel (M16) e o totem (M18) reenviam a foto do documento, porque a API não guarda imagens.
 
 1. **Consentimento primeiro.** O hóspede precisa ter o consentimento `BIOMETRIA_FACIAL` ativo (`POST /api/v1/guests/{id}/consents`). Sem ele a resposta é **422** e o serviço facial nem é chamado. Revogar o consentimento impede novas comparações.
 2. A API envia as duas imagens ao serviço (`FACIAL_URL`, `FACIAL_API_KEY`) e grava **só o resultado** e a data na FNRH (`facialResult`). Nenhuma imagem nem vetor facial é gravado, e nada vai para o log.
@@ -234,8 +235,10 @@ A comparação e a confirmação manual entram na auditoria (recurso `FNRH`). A 
 | Formato que não é imagem | 415 | `FORMATO_NAO_SUPORTADO` |
 | Comparação ainda não feita (confirmação manual) | 409 | `VERIFICACAO_FACIAL_PENDENTE` |
 | Serviço fora do ar ou ocupado | 503 | `FACIAL_INDISPONIVEL`, `FACIAL_OCUPADO` |
-| Serviço demorou mais que `FACIAL_TIMEOUT_SECONDS` (padrão 60) | 504 | `FACIAL_DEMOROU` |
+| Serviço demorou mais que `FACIAL_TIMEOUT_SECONDS` (padrão 120) | 504 | `FACIAL_DEMOROU` |
 | Chave errada ou resposta inesperada do serviço | 502 | `FACIAL_NAO_AUTORIZADO`, `FACIAL_ERRO`, `FACIAL_RESPOSTA_INVALIDA` |
+
+**Prova de vida simples (M19).** O corpo de `face-check` aceita um campo opcional `movementImage`: uma segunda selfie, com o rosto virado. O serviço confere se é a mesma pessoa e se houve movimento; se não for confirmado, um resultado `COMPATIVEL` volta como `REVISAR`, com o motivo em `reason` ("prova de vida: ..."). A prova de vida **nunca aprova nem reprova sozinha**: só pode mandar o caso para a recepção. Ela dificulta mostrar uma foto parada, mas não impede vídeo, máscara ou foto movida na frente da câmera. Sem o campo, o comportamento é o de antes.
 
 Configuração (veja `.env.example`): `FACIAL_URL` (padrão `http://127.0.0.1:8002`), `FACIAL_API_KEY` (a mesma do serviço), `FACIAL_TIMEOUT_SECONDS`. O timeout é maior que o do OCR porque a **primeira comparação carrega o modelo** do DeepFace (e baixa os pesos, se for a primeira vez na máquina).
 

@@ -20,6 +20,7 @@ if str(_NUCLEO) not in sys.path:
     sys.path.insert(0, str(_NUCLEO))
 
 import comparar_rosto  # noqa: E402
+import vivacidade  # noqa: E402
 
 MODELO = os.environ.get("FACIAL_MODELO", "ArcFace")
 DETECTOR = os.environ.get("FACIAL_DETECTOR", "retinaface")
@@ -81,12 +82,20 @@ def decodificar_imagem(campo, valor, max_bytes):
     return dados
 
 
-def verificar(corpo, max_bytes, modelo=None, detector=None, comparador=None):
-    """Compara o rosto do documento com o da selfie. `corpo` é o JSON já lido: {"documento", "selfie"}."""
+def verificar(corpo, max_bytes, modelo=None, detector=None, comparador=None, avaliador_vida=None):
+    """Compara o rosto do documento com o da selfie. `corpo` é o JSON já lido: {"documento", "selfie"}.
+
+    Campo opcional "movimento": segunda selfie, com o rosto virado (prova de vida simples, M19). Sem ele
+    nada muda. Com ele, se o movimento não for confirmado, um resultado "compativel" vira "revisar"; a prova
+    de vida nunca aprova nem reprova ninguém sozinha.
+    """
     if not isinstance(corpo, dict):
         raise ErroDeVerificacao(422, "CORPO_INVALIDO", "Envie um JSON com os campos 'documento' e 'selfie' em Base64.")
     documento = decodificar_imagem("documento", corpo.get("documento"), max_bytes)
     selfie = decodificar_imagem("selfie", corpo.get("selfie"), max_bytes)
+    movimento = None
+    if corpo.get("movimento") not in (None, ""):
+        movimento = decodificar_imagem("movimento", corpo.get("movimento"), max_bytes)
 
     comparador = comparador or comparar_rosto.comparar
     try:
@@ -103,4 +112,23 @@ def verificar(corpo, max_bytes, modelo=None, detector=None, comparador=None):
         resposta["razao"] = r["razao"]
     if "motivo" in r:
         resposta["motivo"] = r["motivo"]
+
+    if movimento is not None:
+        avaliador_vida = avaliador_vida or vivacidade.avaliar
+        try:
+            # A mesma pessoa nas duas selfies é conferida com o mesmo modelo e detector da comparação principal.
+            vida = avaliador_vida(
+                selfie, movimento, detector or DETECTOR,
+                lambda a, b: comparador(a, b, modelo=modelo or MODELO, detector=detector or DETECTOR),
+            )
+        except ValueError:
+            raise ErroDeVerificacao(422, "IMAGEM_ILEGIVEL",
+                                    "Não consegui abrir uma das imagens. Tire a foto de novo.") from None
+        resposta["vivacidade"] = "confirmada" if vida["confirmada"] else "nao_confirmada"
+        if not vida["confirmada"]:
+            resposta["precisa_revisao"] = True
+            if resposta["resultado"] == "compativel":
+                resposta["resultado"] = "revisar"
+            motivos = [m for m in (resposta.get("motivo"), vida["motivo"]) if m]
+            resposta["motivo"] = "; ".join(motivos)
     return resposta
