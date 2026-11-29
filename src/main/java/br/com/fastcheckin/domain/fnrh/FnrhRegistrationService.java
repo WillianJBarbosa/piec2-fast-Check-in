@@ -11,6 +11,7 @@ import br.com.fastcheckin.domain.guest.Guest;
 import br.com.fastcheckin.domain.guest.GuestPersonalData;
 import br.com.fastcheckin.domain.guest.GuestRepository;
 import br.com.fastcheckin.domain.guest.GuestService;
+import br.com.fastcheckin.domain.pms.PmsPayload;
 import br.com.fastcheckin.domain.stay.Stay;
 import br.com.fastcheckin.domain.stay.StayRepository;
 import org.springframework.stereotype.Service;
@@ -102,6 +103,48 @@ public class FnrhRegistrationService {
                     "A comparação facial ainda não foi feita para esta FNRH.");
         }
         registration.confirmFacialManually();
+        fnrhRegistrationRepository.flush();
+        auditService.record(AuditAction.UPDATE, AuditService.FNRH, id);
+        return registration;
+    }
+
+    /**
+     * Monta o que vai ao PMS: estadia e dados do hóspede (a leitura dos dados
+     * pessoais é auditada pelo GuestService). Só existe em memória.
+     */
+    @Transactional(readOnly = true)
+    public PmsPayload pmsPayload(UUID id) {
+        FnrhRegistration registration = get(id);
+        Stay stay = registration.getStay();
+        GuestPersonalData data = guestService.getPersonalData(registration.getGuest().getId());
+        return new PmsPayload(
+                registration.getId(),
+                stay.getId(),
+                stay.getHotel().getId(),
+                stay.getArrivalDate(),
+                stay.getDepartureDate(),
+                data.fullName(),
+                data.cpf(),
+                data.dateOfBirth(),
+                data.documentType().name(),
+                data.documentNumber()
+        );
+    }
+
+    @Transactional
+    public FnrhRegistration recordPmsSent(UUID id, int attemptsMade) {
+        FnrhRegistration registration = get(id);
+        registration.recordPmsSent(attemptsMade);
+        fnrhRegistrationRepository.flush();
+        auditService.record(AuditAction.UPDATE, AuditService.FNRH, id);
+        return registration;
+    }
+
+    /** Marca o "erro de envio": todas as tentativas falharam. A FNRH continua confirmada e pode ser reenviada. */
+    @Transactional
+    public FnrhRegistration recordPmsError(UUID id, int attemptsMade) {
+        FnrhRegistration registration = get(id);
+        registration.recordPmsError(attemptsMade);
         fnrhRegistrationRepository.flush();
         auditService.record(AuditAction.UPDATE, AuditService.FNRH, id);
         return registration;
