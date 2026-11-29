@@ -4,6 +4,7 @@ import { api, enviarDocumento, paraBase64 } from './api';
 import { Icone, Svg } from './Icone';
 import { Scanner } from './Scanner';
 import { Conferir } from './Conferir';
+import { Movimento } from './Movimento';
 import { juntarFrenteEVerso } from './imagem';
 
 const PASSOS = [['consent', 'Autorização'], ['noites', 'Estadia'], ['frente', 'Frente'], ['verso', 'Verso'], ['selfie', 'Seu rosto'], ['conferir', 'Conferir'], ['fim', 'Pronto']];
@@ -65,6 +66,7 @@ export default function App() {
   const [fotosUrl, setFotosUrl] = useState(null);
   const urls = useRef(null);
   const [selfie, setSelfie] = useState(null);
+  const [movimento, setMovimento] = useState(null); // segunda selfie (prova de vida simples)
   const [dados, setDados] = useState(VAZIO);
   const [motivos, setMotivos] = useState([]);
   const [noites, setNoites] = useState(1);
@@ -85,7 +87,7 @@ export default function App() {
   const execucao = useRef(0);
 
   const soltarFotos = () => { if (urls.current) { Object.values(urls.current).forEach((u) => u && URL.revokeObjectURL(u)); urls.current = null; } setFotosUrl(null); };
-  const recomecar = () => { soltarFotos(); execucao.current++; setFaceOk(false); setFnrhId(null); setConfirmada(false); setEtapa('inicio'); setAceito(false); setFrente(null); setVerso(null); setSelfie(null); setDados(VAZIO); setMotivos([]); setNoites(1); setErro(''); setAjuda(false); setAssistido(false); setStayId(null); setGuestId(null); setOriginal(''); setManual(false); setRevisar(false); setFalha(''); setFaltou([]); };
+  const recomecar = () => { soltarFotos(); execucao.current++; setFaceOk(false); setFnrhId(null); setConfirmada(false); setEtapa('inicio'); setAceito(false); setFrente(null); setVerso(null); setSelfie(null); setMovimento(null); setDados(VAZIO); setMotivos([]); setNoites(1); setErro(''); setAjuda(false); setAssistido(false); setStayId(null); setGuestId(null); setOriginal(''); setManual(false); setRevisar(false); setFalha(''); setFaltou([]); };
 
   // Sem toque por 90 s: volta ao início e apaga fotos e dados da memória.
   // Não conta enquanto o sistema lê o documento ('ler') nem na tela final, que tem tempo próprio.
@@ -125,16 +127,19 @@ export default function App() {
   }
   // A comparação facial não bloqueia o check-in e o hóspede não vê o resultado: a recepção
   // vê a coluna "Rosto" no painel e confere pessoalmente quando preciso.
-  async function compararRosto(fnrh, guest, docBlob, selfieBlob) {
+  async function compararRosto(fnrh, guest, docBlob, selfieBlob, movimentoBlob) {
     try {
       await api(`/guests/${guest}/consents`, { method: 'POST', body: { purpose: 'BIOMETRIA_FACIAL' } });
-      await api(`/fnrh-registrations/${fnrh}/face-check`, { method: 'POST', body: { documentImage: await paraBase64(docBlob), selfieImage: await paraBase64(selfieBlob) } });
+      await api(`/fnrh-registrations/${fnrh}/face-check`, { method: 'POST', body: {
+        documentImage: await paraBase64(docBlob), selfieImage: await paraBase64(selfieBlob),
+        ...(movimentoBlob ? { movementImage: await paraBase64(movimentoBlob) } : {}),
+      } });
     } catch { /* fica "Não verificado" no painel */ }
   }
   // Envia o documento: a API lê (OCR), cria o hóspede e a ficha pendente. Se faltar algum campo, nada é salvo.
-  async function processar(fotoSelfie, fF = frente, fV = verso) {
+  async function processar(fotoSelfie, fF = frente, fV = verso, fM = movimento) {
     const id = ++execucao.current;
-    setSelfie(fotoSelfie); setFrente(fF); setVerso(fV); setEtapa('ler'); setErro(''); setFalha('');
+    setSelfie(fotoSelfie); setMovimento(fM); setFrente(fF); setVerso(fV); setEtapa('ler'); setErro(''); setFalha('');
     try {
       const sid = await garantirEstadia();
       // Frente e verso viram uma imagem só para a leitura; a comparação do rosto usa só a frente.
@@ -145,13 +150,13 @@ export default function App() {
       const d = { fullName: x.fullName, cpf: x.cpf, dateOfBirth: x.dateOfBirth, documentType: x.documentType, documentNumber: x.documentNumber };
       setDados(d); setOriginal(JSON.stringify(d)); setGuestId(r.fnrh.guestId); setFnrhId(r.fnrh.id);
       setRevisar(r.reviewRequired); setMotivos(r.reviewReasons ?? []);
-      if (faceOk && fotoSelfie) await compararRosto(r.fnrh.id, r.fnrh.guestId, fF.blob, fotoSelfie.blob);
+      if (faceOk && fotoSelfie) await compararRosto(r.fnrh.id, r.fnrh.guestId, fF.blob, fotoSelfie.blob, fM?.blob);
       if (id !== execucao.current) return;
       // Miniaturas só para o hóspede comparar na conferência. Liberadas ao enviar ou ao reiniciar.
       soltarFotos();
       urls.current = { frente: URL.createObjectURL(fF.blob), verso: fV ? URL.createObjectURL(fV.blob) : null };
       setFotosUrl(urls.current);
-      setFrente(null); setVerso(null); setSelfie(null); setEtapa('conferir');
+      setFrente(null); setVerso(null); setSelfie(null); setMovimento(null); setEtapa('conferir');
     } catch (e) {
       if (id !== execucao.current) return;
       if (e.codigo === 'DOCUMENTO_INCOMPLETO') { digitarFaltantes(e.faltou, fF, fV); return; }
@@ -176,16 +181,16 @@ export default function App() {
         const g = await api('/guests', { method: 'POST', body: corpo });
         const fr = await api('/fnrh-registrations', { method: 'POST', body: { stayId: sid, guestId: g.id } });
         setFnrhId(fr.id);
-        if (faceOk && selfie && frente) await compararRosto(fr.id, g.id, frente.blob, selfie.blob);
+        if (faceOk && selfie && frente) await compararRosto(fr.id, g.id, frente.blob, selfie.blob, movimento?.blob);
       } else if (JSON.stringify(dados) !== original) {
         await api(`/guests/${guestId}`, { method: 'PUT', body: corpo });
       }
-      soltarFotos(); setSelfie(null); setFrente(null); setVerso(null); setEtapa('fim');
+      soltarFotos(); setSelfie(null); setMovimento(null); setFrente(null); setVerso(null); setEtapa('fim');
     } catch (e) { setErro(e.message); }
     setOcupado(false);
   }
   const passos = faceOk ? PASSOS : PASSOS.filter(([id]) => id !== 'selfie');
-  const idx = passos.findIndex(([id]) => id === (etapa === 'ler' || etapa === 'falha' ? (faceOk ? 'selfie' : 'verso') : etapa));
+  const idx = passos.findIndex(([id]) => id === (etapa === 'virar' ? 'selfie' : etapa === 'ler' || etapa === 'falha' ? (faceOk ? 'selfie' : 'verso') : etapa));
 
   if (etapa === 'inicio') return (
     <main className="relative flex min-h-screen flex-col justify-end">
@@ -258,7 +263,13 @@ export default function App() {
         {etapa === 'selfie' && (<>
           <Icone nome="pessoa" className="h-24 w-24 text-noite" />
           <h1 className="text-5xl font-extrabold text-noite">Agora, o seu rosto</h1>
-          <Camera frente onFoto={processar} />
+          <Camera frente onFoto={(foto) => { setSelfie(foto); setEtapa('virar'); }} />
+        </>)}
+
+        {etapa === 'virar' && (<>
+          <Icone nome="pessoa" className="h-24 w-24 text-noite" />
+          <h1 className="text-center text-5xl font-extrabold text-noite">Mais uma foto, de lado</h1>
+          <Movimento Botao={Grande} onFoto={(m) => { if (m && m.url) URL.revokeObjectURL(m.url); processar(selfie, frente, verso, m); }} />
         </>)}
 
         {etapa === 'ler' && (<>
@@ -271,7 +282,7 @@ export default function App() {
           <Svg nome="alerta" className="h-28 w-28 text-amber-600" />
           <h1 className="text-center text-5xl font-extrabold text-noite">Não conseguimos ler o documento</h1>
           <p className="text-center text-2xl">{falha}</p>
-          <Grande cor="latao" onClick={() => { setFrente(null); setVerso(null); setSelfie(null); setEtapa('frente'); }}><Svg nome="refazer" className="h-10 w-10" />Fotografar o documento de novo</Grande>
+          <Grande cor="latao" onClick={() => { setFrente(null); setVerso(null); setSelfie(null); setMovimento(null); setEtapa('frente'); }}><Svg nome="refazer" className="h-10 w-10" />Fotografar o documento de novo</Grande>
           {frente && <Grande cor="claro" onClick={() => processar(selfie, frente, verso)}>Tentar de novo com as mesmas fotos</Grande>}
           <Grande cor="claro" onClick={() => { frente ? digitarFaltantes([], frente, verso) : (setManual(true), setDados(VAZIO), setMotivos([]), setEtapa('conferir')); }}>Digitar meus dados</Grande>
         </>)}

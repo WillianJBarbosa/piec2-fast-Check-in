@@ -53,3 +53,9 @@ Use o `iniciar-tudo.ps1` da raiz do projeto, ou manualmente:
 ## Documento lido pela metade
 
 Se o OCR não achar algum campo (por exemplo o CPF, que muitos RGs antigos não trazem), a API não grava nada incompleto e responde `DOCUMENTO_INCOMPLETO`. O totem então abre a tela **Conferir** em modo digitação, com as fotos ao lado e o aviso "Não conseguimos ler: CPF, número do documento". O hóspede digita os dados, a ficha é criada pelo caminho normal (`POST /guests` + `POST /fnrh-registrations`) e, se ele aceitou a biometria, a comparação do rosto também é feita. A API não devolve os campos que o OCR conseguiu ler, por isso todos os campos começam em branco.
+
+## Prova de vida simples (M19)
+
+Quando o hóspede aceita a comparação do rosto, a etapa **Seu rosto** tem duas fotos: a primeira olhando para a câmera e a segunda **de lado** (contagem de 3 segundos, a foto sai sozinha). O totem envia as duas na comparação (`movementImage`) e a API confere se houve movimento. Se não for confirmado, a coluna **Rosto** do painel mostra "Revisar" e a recepção confere pessoalmente; **ninguém é aprovado nem barrado só por isso**. O botão **Não consigo virar o rosto** pula a segunda foto (por exemplo, para quem tem dificuldade de movimento): a comparação segue sem prova de vida.
+
+Limites: dificulta mostrar uma única foto parada, mas não impede vídeo, máscara ou foto movida na frente da câmera.
