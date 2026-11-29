@@ -10,6 +10,8 @@ import br.com.fastcheckin.domain.fnrh.FnrhStatus;
 import br.com.fastcheckin.domain.guest.DocumentType;
 import br.com.fastcheckin.domain.guest.GuestPersonalData;
 import br.com.fastcheckin.domain.ocr.OcrException;
+import br.com.fastcheckin.domain.pms.PmsDispatchService;
+import br.com.fastcheckin.domain.pms.PmsStatus;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -43,6 +45,7 @@ public class FnrhRegistrationController {
     private final FnrhRegistrationService fnrhRegistrationService;
     private final FnrhDocumentService fnrhDocumentService;
     private final FacialVerificationService facialVerificationService;
+    private final PmsDispatchService pmsDispatchService;
     private final int maxImageBytes;
     private final int maxFacialImageBytes;
 
@@ -50,12 +53,14 @@ public class FnrhRegistrationController {
             FnrhRegistrationService fnrhRegistrationService,
             FnrhDocumentService fnrhDocumentService,
             FacialVerificationService facialVerificationService,
+            PmsDispatchService pmsDispatchService,
             @Value("${app.ocr.max-image-bytes:8388608}") int maxImageBytes,
             @Value("${app.facial.max-image-bytes:8388608}") int maxFacialImageBytes
     ) {
         this.fnrhRegistrationService = fnrhRegistrationService;
         this.fnrhDocumentService = fnrhDocumentService;
         this.facialVerificationService = facialVerificationService;
+        this.pmsDispatchService = pmsDispatchService;
         this.maxImageBytes = maxImageBytes;
         this.maxFacialImageBytes = maxFacialImageBytes;
     }
@@ -79,6 +84,9 @@ public class FnrhRegistrationController {
             boolean reviewRequired,
             FacialResult facialResult,
             boolean facialConfirmedManually,
+            PmsStatus pmsStatus,
+            int pmsAttempts,
+            Instant pmsSentAt,
             Instant createdAt
     ) {
 
@@ -91,6 +99,9 @@ public class FnrhRegistrationController {
                     registration.isReviewRequired(),
                     registration.getFacialResult(),
                     registration.isFacialConfirmedManually(),
+                    registration.getPmsStatus(),
+                    registration.getPmsAttempts(),
+                    registration.getPmsSentAt(),
                     registration.getCreatedAt()
             );
         }
@@ -229,6 +240,18 @@ public class FnrhRegistrationController {
     @PostMapping("/{id}/face-check/confirm")
     public FnrhResponse confirmFaceCheck(@PathVariable UUID id) {
         return FnrhResponse.from(fnrhRegistrationService.confirmFacialManually(id));
+    }
+
+    /**
+     * Envia ao PMS a FNRH confirmada (M20), com chave de idempotência fixa por
+     * FNRH: repetir a chamada não duplica o envio. Tenta de novo algumas vezes
+     * se o PMS falhar; se todas falharem, marca a FNRH como "erro de envio"
+     * (pmsStatus SEND_ERROR) e responde com o erro. Uma FNRH já enviada
+     * devolve 200 sem chamar o PMS de novo.
+     */
+    @PostMapping("/{id}/send-to-pms")
+    public FnrhResponse sendToPms(@PathVariable UUID id) {
+        return FnrhResponse.from(pmsDispatchService.send(id));
     }
 
     private byte[] decodeImage(String field, String base64) {

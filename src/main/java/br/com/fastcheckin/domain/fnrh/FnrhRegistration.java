@@ -2,6 +2,7 @@ package br.com.fastcheckin.domain.fnrh;
 
 import br.com.fastcheckin.domain.facial.FacialResult;
 import br.com.fastcheckin.domain.guest.Guest;
+import br.com.fastcheckin.domain.pms.PmsStatus;
 import br.com.fastcheckin.domain.stay.Stay;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -59,6 +60,18 @@ public class FnrhRegistration {
     @Column(name = "facial_confirmed_manually", nullable = false)
     private boolean facialConfirmedManually;
 
+    /** Situação do envio ao PMS (M20). Guarda só a situação, nunca dados pessoais. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pms_status", nullable = false, length = 20)
+    private PmsStatus pmsStatus = PmsStatus.NOT_SENT;
+
+    /** Total de tentativas de envio ao PMS, somando os reenvios. */
+    @Column(name = "pms_attempts", nullable = false)
+    private int pmsAttempts;
+
+    @Column(name = "pms_sent_at")
+    private Instant pmsSentAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -106,6 +119,17 @@ public class FnrhRegistration {
         this.facialConfirmedManually = true;
     }
 
+    public void recordPmsSent(int attemptsMade) {
+        this.pmsAttempts += attemptsMade;
+        this.pmsStatus = PmsStatus.SENT;
+        this.pmsSentAt = Instant.now();
+    }
+
+    public void recordPmsError(int attemptsMade) {
+        this.pmsAttempts += attemptsMade;
+        this.pmsStatus = PmsStatus.SEND_ERROR;
+    }
+
     public UUID getId() {
         return id;
     }
@@ -136,6 +160,18 @@ public class FnrhRegistration {
 
     public boolean isFacialConfirmedManually() {
         return facialConfirmedManually;
+    }
+
+    public PmsStatus getPmsStatus() {
+        return pmsStatus;
+    }
+
+    public int getPmsAttempts() {
+        return pmsAttempts;
+    }
+
+    public Instant getPmsSentAt() {
+        return pmsSentAt;
     }
 
     public Instant getCreatedAt() {
