@@ -160,7 +160,8 @@ _ROTULO_RG = re.compile(r"REGISTRO\s+GERAL|\bRG\b|\bR\.G\.|DOC\w*\.?\s*(DE\s+)?I
 _NUM_CNH = re.compile(r"(?<!\d)\d{9,11}(?!\d)")
 _NUM_RG = re.compile(r"(?<![\d/])\d[\d.\-]{4,12}[\dXx]?(?![\d/])")
 # Formato típico de RG (12.345.678-9), mesmo que o OCR coloque espaços no meio.
-_RG_FORMATADO = re.compile(r"(?<![\d.])(\d{1,2}\s?\.\s?\d{3}\s?\.\s?\d{3}\s?-?\s?[\dXx])(?!\d)")
+# O dígito final é opcional: vários estados imprimem o RG sem ele (12.345.678).
+_RG_FORMATADO = re.compile(r"(?<![\d.])(\d{1,2}\s?\.\s?\d{3}\s?\.\s?\d{3}(?:\s?-\s?[\dXx]|[\dXx])?)(?!\d)")
 
 
 def _valor_apos_rotulo(linhas, i, rotulo, numero, evitar_cpf=False):
