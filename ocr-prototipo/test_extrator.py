@@ -222,6 +222,18 @@ class RobustezTest(unittest.TestCase):
         linhas = ["CARTEIRA DE IDENTIDADE", "ANA CLARA MENDES", "12.345.678-9", "CPF 529.982.247-25"]
         self.assertEqual(campo(extrator.extrair(linhas, HOJE), "numero_documento"), "12.345.678-9")
 
+    def test_rotulo_nome_mal_lido_nao_vira_parte_do_nome(self):
+        # OCR de foto leu "NOME" como "NOMI" na mesma linha do nome.
+        for rotulo in ("NOMI", "NOMF", "N0ME", "NOME"):
+            linhas = ["ESTADO DE PERNAMBUCO", f"{rotulo} Ana Clara Mendes da Silva", "FILIACAO", "Maria Mendes",
+                      "DATA NASCIMENTO 30/10/2004", "REGISTRO GERAL 11.400.758"]
+            r = extrator.extrair(linhas, HOJE)
+            self.assertEqual(campo(r, "nome"), "ANA CLARA MENDES DA SILVA", rotulo)
+
+    def test_nome_comecando_com_nomi_de_verdade_nao_e_cortado(self):
+        linhas = ["CARTEIRA DE IDENTIDADE", "NOME", "NOMINDA SILVA SANTOS", "CPF 529.982.247-25"]
+        self.assertEqual(campo(extrator.extrair(linhas, HOJE), "nome"), "NOMINDA SILVA SANTOS")
+
     def test_texto_vazio_pede_revisao_sem_quebrar(self):
         r = extrator.extrair([], HOJE)
         self.assertEqual(r["tipo_documento"], "DESCONHECIDO")
