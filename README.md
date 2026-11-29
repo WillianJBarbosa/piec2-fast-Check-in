@@ -235,8 +235,10 @@ A comparação e a confirmação manual entram na auditoria (recurso `FNRH`). A 
 | Formato que não é imagem | 415 | `FORMATO_NAO_SUPORTADO` |
 | Comparação ainda não feita (confirmação manual) | 409 | `VERIFICACAO_FACIAL_PENDENTE` |
 | Serviço fora do ar ou ocupado | 503 | `FACIAL_INDISPONIVEL`, `FACIAL_OCUPADO` |
-| Serviço demorou mais que `FACIAL_TIMEOUT_SECONDS` (padrão 60) | 504 | `FACIAL_DEMOROU` |
+| Serviço demorou mais que `FACIAL_TIMEOUT_SECONDS` (padrão 120) | 504 | `FACIAL_DEMOROU` |
 | Chave errada ou resposta inesperada do serviço | 502 | `FACIAL_NAO_AUTORIZADO`, `FACIAL_ERRO`, `FACIAL_RESPOSTA_INVALIDA` |
+
+**Prova de vida simples (M19).** O corpo de `face-check` aceita um campo opcional `movementImage`: uma segunda selfie, com o rosto virado. O serviço confere se é a mesma pessoa e se houve movimento; se não for confirmado, um resultado `COMPATIVEL` volta como `REVISAR`, com o motivo em `reason` ("prova de vida: ..."). A prova de vida **nunca aprova nem reprova sozinha**: só pode mandar o caso para a recepção. Ela dificulta mostrar uma foto parada, mas não impede vídeo, máscara ou foto movida na frente da câmera. Sem o campo, o comportamento é o de antes.
 
 Configuração (veja `.env.example`): `FACIAL_URL` (padrão `http://127.0.0.1:8002`), `FACIAL_API_KEY` (a mesma do serviço), `FACIAL_TIMEOUT_SECONDS`. O timeout é maior que o do OCR porque a **primeira comparação carrega o modelo** do DeepFace (e baixa os pesos, se for a primeira vez na máquina).
 

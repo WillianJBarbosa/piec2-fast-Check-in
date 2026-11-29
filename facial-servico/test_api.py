@@ -55,6 +55,15 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(r.headers["cache-control"], "no-store")
         self.assertEqual(verificar.call_args.args[0], CORPO)
 
+    def test_repassa_a_selfie_de_movimento_para_a_prova_de_vida(self):
+        corpo = {**CORPO, "movimento": imagem_b64()}
+        resultado = {**RESULTADO, "vivacidade": "confirmada"}
+        with mock.patch.object(verificacao, "verificar", return_value=resultado) as verificar:
+            r = self.cliente.post("/comparar", json=corpo)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["vivacidade"], "confirmada")
+        self.assertEqual(verificar.call_args.args[0], corpo)
+
     def test_exige_json(self):
         r = self.cliente.post("/comparar", content=b"x", headers={"Content-Type": "image/png"})
         self.assertEqual(r.status_code, 415)

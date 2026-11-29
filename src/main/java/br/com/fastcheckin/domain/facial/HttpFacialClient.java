@@ -51,9 +51,17 @@ public class HttpFacialClient implements FacialClient {
 
     @Override
     public FacialComparison compare(byte[] documentImage, byte[] selfieImage) {
+        return compare(documentImage, selfieImage, null);
+    }
+
+    @Override
+    public FacialComparison compare(byte[] documentImage, byte[] selfieImage, byte[] movementImage) {
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("documento", Base64.getEncoder().encodeToString(documentImage));
         payload.put("selfie", Base64.getEncoder().encodeToString(selfieImage));
+        if (movementImage != null) {
+            payload.put("movimento", Base64.getEncoder().encodeToString(movementImage));
+        }
 
         HttpRequest.Builder builder;
         try {
