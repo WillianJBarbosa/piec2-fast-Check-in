@@ -152,5 +152,70 @@ class CarregarBytesTest(unittest.TestCase):
         self.assertEqual(r["resultado"], "compativel")
 
 
+class ProvaDeVidaTest(unittest.TestCase):
+    def com_movimento(self):
+        c = corpo()
+        c["movimento"] = imagem_b64("JPEG", cor=(10, 10, 10))
+        return c
+
+    @staticmethod
+    def vida(confirmada, motivo=None):
+        chamadas = []
+
+        def avaliar(selfie, movimento, detector, comparador):
+            chamadas.append((selfie, movimento, detector))
+            return {"confirmada": confirmada, "motivo": motivo}
+
+        avaliar.chamadas = chamadas
+        return avaliar
+
+    def test_sem_movimento_nada_muda(self):
+        r = verificacao.verificar(corpo(), LIMITE, comparador=comparador_fixo("compativel", razao=0.5),
+                                  avaliador_vida=self.vida(False, "nao deve ser chamado"))
+        self.assertEqual(r["resultado"], "compativel")
+        self.assertNotIn("vivacidade", r)
+
+    def test_vida_confirmada_mantem_o_resultado(self):
+        r = verificacao.verificar(self.com_movimento(), LIMITE, comparador=comparador_fixo("compativel", razao=0.5),
+                                  avaliador_vida=self.vida(True))
+        self.assertEqual((r["resultado"], r["vivacidade"], r["precisa_revisao"]), ("compativel", "confirmada", False))
+
+    def test_vida_nao_confirmada_rebaixa_compativel_para_revisar(self):
+        r = verificacao.verificar(self.com_movimento(), LIMITE, comparador=comparador_fixo("compativel", razao=0.5),
+                                  avaliador_vida=self.vida(False, "prova de vida: não houve movimento entre as duas fotos"))
+        self.assertEqual((r["resultado"], r["vivacidade"], r["precisa_revisao"]), ("revisar", "nao_confirmada", True))
+        self.assertIn("não houve movimento", r["motivo"])
+
+    def test_vida_nao_confirmada_nao_mexe_em_diferente(self):
+        r = verificacao.verificar(self.com_movimento(), LIMITE, comparador=comparador_fixo("diferente", razao=1.6),
+                                  avaliador_vida=self.vida(False, "x"))
+        self.assertEqual(r["resultado"], "diferente")
+
+    def test_vida_nunca_transforma_revisar_em_compativel(self):
+        r = verificacao.verificar(self.com_movimento(), LIMITE, comparador=comparador_fixo("revisar", razao=1.0),
+                                  avaliador_vida=self.vida(True))
+        self.assertEqual(r["resultado"], "revisar")
+
+    def test_movimento_invalido_e_recusado_antes(self):
+        c = corpo()
+        c["movimento"] = "isto não é base64!!"
+        with self.assertRaises(ErroDeVerificacao) as contexto:
+            verificacao.verificar(c, LIMITE, comparador=comparador_fixo("compativel"), avaliador_vida=self.vida(True))
+        self.assertIn("movimento", contexto.exception.mensagem)
+
+    def test_motivos_se_juntam(self):
+        r = verificacao.verificar(self.com_movimento(), LIMITE,
+                                  comparador=comparador_fixo("revisar", motivo="rosto não detectado em documento"),
+                                  avaliador_vida=self.vida(False, "prova de vida: x"))
+        self.assertEqual(r["motivo"], "rosto não detectado em documento; prova de vida: x")
+
+    def test_avaliador_recebe_as_duas_selfies(self):
+        vida = self.vida(True)
+        verificacao.verificar(self.com_movimento(), LIMITE, comparador=comparador_fixo("compativel"), avaliador_vida=vida)
+        self.assertEqual(len(vida.chamadas), 1)
+        self.assertIsInstance(vida.chamadas[0][0], bytes)
+        self.assertIsInstance(vida.chamadas[0][1], bytes)
+
+
 if __name__ == "__main__":
     unittest.main()

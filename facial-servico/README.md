@@ -23,7 +23,7 @@ $env:FACIAL_API_KEY = "uma-chave-sua"      # opcional em localhost, recomendada
 .\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8002
 ```
 
-Variáveis opcionais: `FACIAL_MODELO` (padrão `ArcFace`), `FACIAL_DETECTOR` (padrão `retinaface`), `FACIAL_MAX_BYTES` (por imagem, padrão 8 MB), `FACIAL_MAX_CONCURRENT` (padrão 1, o DeepFace é pesado), `FACIAL_DOCS=1` (liga o `/docs`).
+Variáveis opcionais: `FACIAL_MODELO` (padrão `ArcFace`), `FACIAL_DETECTOR` (padrão `retinaface`), `FACIAL_MAX_BYTES` (por imagem, padrão 8 MB), `FACIAL_MAX_CONCURRENT` (padrão 1, o DeepFace é pesado), `FACIAL_DOCS=1` (liga o `/docs`), `FACIAL_MARGEM_COMPATIVEL` e `FACIAL_MARGEM_DIFERENTE` (margens de decisão, padrão 0,85 e 1,15; veja `calibrar_limites.py` em `facial-prototipo`), `FACIAL_VIDA_MIN_OLHOS` e `FACIAL_VIDA_MIN_DESLOCAMENTO` (limites da prova de vida, padrão 0,12 e 0,06).
 
 ## Contrato
 
@@ -32,6 +32,8 @@ Variáveis opcionais: `FACIAL_MODELO` (padrão `ArcFace`), `FACIAL_DETECTOR` (pa
 ```json
 {"documento": "<imagem em Base64>", "selfie": "<imagem em Base64>"}
 ```
+
+Campo opcional `"movimento"`: uma segunda selfie, com o rosto virado (prova de vida simples, M19). Sem ele, nada muda.
 
 As imagens vão em Base64 dentro do JSON (JPEG, PNG, WEBP ou BMP) em vez de multipart, de propósito: o upload multipart pode gravar arquivo temporário no disco. Chave no cabeçalho `X-Api-Key` se `FACIAL_API_KEY` estiver definida.
 
@@ -42,6 +44,12 @@ Resposta **200** (sem cache; as imagens nunca voltam na resposta):
 ```
 
 `razao` é a distância dividida pelo limiar do modelo (até 0,85 é `compativel`; de 0,85 a 1,15, `revisar`; acima, `diferente`). Se não achar rosto em uma das imagens, o resultado é `revisar`, vem um `motivo` (por exemplo, "rosto não detectado em selfie") e não há `razao`. O serviço **nunca reprova sozinho**. `precisa_revisao` é `true` para tudo que não for `compativel`.
+
+### Prova de vida (campo `movimento`)
+
+Com `movimento`, a resposta ganha `"vivacidade": "confirmada"` ou `"nao_confirmada"`. O serviço acha o rosto e os olhos nas duas selfies e confere se (1) é a mesma pessoa e (2) houve movimento da cabeça (a distância entre os olhos em relação ao rosto e o deslocamento dos olhos mudam quando o rosto vira). Se não for confirmada, um `compativel` vira `revisar`, `precisa_revisao` fica `true` e o `motivo` diz o porquê ("prova de vida: não houve movimento entre as duas fotos"). Ela **nunca** transforma `revisar` ou `diferente` em `compativel` e nunca reprova sozinha.
+
+**Limites:** dificulta mostrar uma única foto parada, mas não impede vídeo, máscara nem uma foto movida na frente da câmera. Os limites são um ponto de partida: use `python testar_vivacidade.py frente.jpg virado.jpg` (em `facial-prototipo`, com fotos suas) para ver os índices e ajustar.
 
 Erros, sempre `{"codigo", "mensagem"}`:
 
@@ -64,4 +72,4 @@ Erros, sempre `{"codigo", "mensagem"}`:
 
 ## Fora do escopo desta meta
 
-A **prova de vida** (impedir foto de foto) e o **ajuste dos limites** com mais pares são da M19.
+Prova de vida forte (vídeo, profundidade, luz ativa) e o ajuste final dos limites com um conjunto grande de pares. A M19 entrega a prova de vida simples e a ferramenta de calibração; os limites finais dependem de mais pares de fotos autorizadas.

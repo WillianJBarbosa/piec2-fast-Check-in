@@ -6,8 +6,11 @@ de segurança contra aceitar a pessoa errada. Os limites abaixo são um ponto de
 partida e devem ser ajustados com pares reais de teste (meta M19).
 """
 
-MARGEM_COMPATIVEL = 0.85  # distância até 85% do limiar do modelo -> compatível
-MARGEM_DIFERENTE = 1.15   # acima de 115% do limiar -> diferente; no meio, revisar
+import os
+
+# Podem ser trocadas por variável de ambiente depois da calibração (calibrar_limites.py), sem mexer no código.
+MARGEM_COMPATIVEL = float(os.environ.get("FACIAL_MARGEM_COMPATIVEL", 0.85))  # até 85% do limiar -> compatível
+MARGEM_DIFERENTE = float(os.environ.get("FACIAL_MARGEM_DIFERENTE", 1.15))    # acima de 115% -> diferente; no meio, revisar
 
 
 def classificar(distancia, limiar, margem_compativel=MARGEM_COMPATIVEL, margem_diferente=MARGEM_DIFERENTE):

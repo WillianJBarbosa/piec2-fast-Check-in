@@ -73,8 +73,8 @@ def exigir_chave(x_api_key: Optional[str] = Header(default=None)):
 
 
 async def _ler_json(request: Request):
-    """Lê o corpo em memória, parando assim que passar do limite (duas imagens em Base64)."""
-    limite = 2 * ((MAX_BYTES * 4) // 3 + 8) + 1024
+    """Lê o corpo em memória, parando assim que passar do limite (até três imagens em Base64)."""
+    limite = 3 * ((MAX_BYTES * 4) // 3 + 8) + 1024
     declarado = request.headers.get("content-length", "")
     if declarado.isdigit() and int(declarado) > limite:
         raise ErroDeVerificacao(413, "CORPO_GRANDE_DEMAIS", "As imagens passam do tamanho aceito.")
@@ -98,7 +98,7 @@ def health():
 
 @app.post("/comparar", dependencies=[Depends(exigir_chave)])
 async def comparar(request: Request):
-    """Corpo JSON: {"documento": "<Base64>", "selfie": "<Base64>"} (JPEG, PNG, WEBP ou BMP)."""
+    """Corpo JSON: {"documento": "<Base64>", "selfie": "<Base64>"} e, opcional, "movimento" (selfie com o rosto virado)."""
     tipo = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if tipo != "application/json":
         raise ErroDeVerificacao(415, "FORMATO_NAO_SUPORTADO", "Envie um JSON (Content-Type: application/json).")

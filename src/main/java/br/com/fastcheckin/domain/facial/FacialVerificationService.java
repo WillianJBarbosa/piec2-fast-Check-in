@@ -36,11 +36,18 @@ public class FacialVerificationService {
     }
 
     public Result verify(UUID fnrhId, byte[] documentImage, byte[] selfieImage) {
+        return verify(fnrhId, documentImage, selfieImage, null);
+    }
+
+    /** Com {@code movementImage} (segunda selfie, rosto virado), o serviço também faz a prova de vida simples. */
+    public Result verify(UUID fnrhId, byte[] documentImage, byte[] selfieImage, byte[] movementImage) {
         FnrhRegistration registration = fnrhRegistrationService.get(fnrhId); // 404 se não existir
         // O consentimento de biometria facial vem antes de qualquer processamento do rosto.
         consentService.requireActive(registration.getGuest().getId(), ConsentPurpose.BIOMETRIA_FACIAL);
 
-        FacialComparison comparison = facialClient.compare(documentImage, selfieImage);
+        FacialComparison comparison = movementImage == null
+                ? facialClient.compare(documentImage, selfieImage)
+                : facialClient.compare(documentImage, selfieImage, movementImage);
         FnrhRegistration updated = fnrhRegistrationService.recordFacialResult(fnrhId, comparison.result());
         return new Result(updated, comparison);
     }

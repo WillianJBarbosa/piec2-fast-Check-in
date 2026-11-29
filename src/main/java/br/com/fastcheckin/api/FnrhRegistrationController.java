@@ -122,7 +122,8 @@ public class FnrhRegistrationController {
     /** As duas imagens em Base64 (JPEG, PNG, WEBP ou BMP). Não é multipart, para nada ir para o disco. */
     public record FacialCheckRequest(
             @NotBlank(message = "a foto do documento é obrigatória") String documentImage,
-            @NotBlank(message = "a selfie é obrigatória") String selfieImage
+            @NotBlank(message = "a selfie é obrigatória") String selfieImage,
+            String movementImage
     ) {
     }
 
@@ -206,7 +207,12 @@ public class FnrhRegistrationController {
         byte[] document = decodeImage("documentImage", request.documentImage());
         byte[] selfie = decodeImage("selfieImage", request.selfieImage());
 
-        FacialVerificationService.Result result = facialVerificationService.verify(id, document, selfie);
+        // Prova de vida simples (opcional): segunda selfie com o rosto virado.
+        byte[] movement = request.movementImage() == null || request.movementImage().isBlank()
+                ? null
+                : decodeImage("movementImage", request.movementImage());
+
+        FacialVerificationService.Result result = facialVerificationService.verify(id, document, selfie, movement);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(new FacialCheckResponse(

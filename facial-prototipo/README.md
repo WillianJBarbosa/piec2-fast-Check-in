@@ -75,3 +75,15 @@ Pares do teste com o **ArcFace** (distância dividida pelo limiar do modelo; tod
 - A margem do ArcFace é curta: o par igual mais distante (1,217) e o par diferente mais próximo (1,256) ficam a 0,04 um do outro. O falso rejeito mostra que, quando o resultado é `diferente`, a tela do recepcionista (M17) precisa deixar conferir e seguir, para o hóspede verdadeiro não ficar barrado.
 
 **Status:** concluído em 15/11/2026 para a M10. A lógica de decisão tem testes automáticos e a comparação com o DeepFace foi executada com fotos autorizadas (Facenet512 e ArcFace). O ajuste dos limites e a prova de vida são da M19.
+
+## M19: ajuste dos limites e prova de vida
+
+**Ajuste dos limites.** As margens (85% e 115% do limiar do modelo) vêm de `decisao.py` e podem ser trocadas por `FACIAL_MARGEM_COMPATIVEL` e `FACIAL_MARGEM_DIFERENTE`. Para escolher valores com base em dados:
+
+1. Monte um `pares.csv` maior (`documento,selfie,esperado`, veja `pares.exemplo.csv`) com **fotos suas ou de quem autorizou por escrito**. O arquivo e as fotos ficam fora do GitHub. Procure ter pelo menos 10 pares `mesma` e 10 `diferente`, e varie as condições: luz forte e fraca, com e sem óculos, foto antiga do documento, expressão diferente.
+2. Rode `python calibrar_limites.py --pares pares.csv --modelo ArcFace --salvar razoes.json`. Ele mede a razão de cada par uma única vez e testa várias margens. A regra é **nenhum falso aceite**; entre as margens seguras, escolhe a que erra menos. Com menos de 30 pares, ele só aceita apertar a margem de "compatível" (nunca afrouxar) e avisa que é uma indicação.
+3. Para repetir a varredura sem refazer a comparação: `python calibrar_limites.py --razoes razoes.json`.
+4. Anote no relatório os pares usados (quantidade, condições), a margem escolhida e os erros restantes.
+
+**Prova de vida simples.** `vivacidade.py` confere se houve movimento da cabeça entre duas selfies (olhar de frente e depois virar o rosto). É uma barreira contra mostrar uma foto parada, não uma prova de vida forte; o resultado só pode piorar para `revisar`. Para ajustar os limites com fotos suas: `python testar_vivacidade.py frente.jpg virado.jpg`.
+
