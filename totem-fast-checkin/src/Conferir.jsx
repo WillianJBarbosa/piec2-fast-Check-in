@@ -38,7 +38,7 @@ function Dado({ rotulo, valor, extra, vazio, confira, aberto, aoAbrir, aoFechar,
  * Conferência dos dados: o documento fotografado ao lado (toque para ampliar), cada dado em um cartão
  * grande e legível, com formatação (CPF, data) e a situação de cada um.
  */
-export function Conferir({ dados, setDados, fotos, manual, revisar, erro, ocupado, aoEnviar }) {
+export function Conferir({ dados, setDados, fotos, manual, faltou = [], revisar, erro, ocupado, aoEnviar }) {
   const [abertos, setAbertos] = useState({});
   const [ampliada, setAmpliada] = useState(null);
   const abrir = (k, v) => setAbertos({ ...abertos, [k]: v });
@@ -54,7 +54,7 @@ export function Conferir({ dados, setDados, fotos, manual, revisar, erro, ocupad
       {(manual || revisar) && (
         <div role="alert" className="flex items-start gap-4 rounded-2xl bg-amber-100 p-5 text-2xl text-amber-950">
           <Svg nome="alerta" className="h-12 w-12 shrink-0" />
-          <p>{manual ? 'Digite seus dados com atenção. A recepção vai conferir com o seu documento.' : 'Alguns dados podem não ter ficado claros. Compare com o seu documento ao lado e corrija o que estiver errado. A recepção também vai conferir.'}</p>
+          <p>{manual ? (faltou.length ? `Não conseguimos ler: ${faltou.join(', ')}. Digite seus dados olhando o documento ao lado. A recepção vai conferir.` : 'Digite seus dados com atenção. A recepção vai conferir com o seu documento.') : 'Alguns dados podem não ter ficado claros. Compare com o seu documento ao lado e corrija o que estiver errado. A recepção também vai conferir.'}</p>
         </div>
       )}
 

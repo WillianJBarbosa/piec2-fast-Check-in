@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icone, Svg } from './Icone';
+import { useCamera } from './useCamera';
 import { LIMITES, analisar, avaliar, moldura } from './qualidade';
 
 const Botao = ({ cor = 'noite', ...p }) => (
@@ -18,8 +19,6 @@ const Indicador = ({ ok, nome }) => (
  * A foto é recortada na moldura (só o documento). O botão manual sempre funciona.
  */
 export function Scanner({ lado, dica, onFoto, onPular, rotuloPular }) {
-  const v = useRef();
-  const [erro, setErro] = useState('');
   const [aspecto, setAspecto] = useState(16 / 9);
   const [dims, setDims] = useState(null); // { vw, vh } quando a câmera está pronta
   const [diag, setDiag] = useState(null);
@@ -29,15 +28,11 @@ export function Scanner({ lado, dica, onFoto, onPular, rotuloPular }) {
   const anterior = useRef(null);
   const contador = useRef(0);
 
-  // Câmera traseira (ou a única disponível). Só se abre depois do toque do hóspede.
-  useEffect(() => {
-    let s;
-    if (!navigator.mediaDevices?.getUserMedia) { setErro('Não foi possível abrir a câmera. Procure a recepção.'); return; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } })
-      .then((st) => { s = st; if (v.current) v.current.srcObject = st; })
-      .catch(() => setErro('Não foi possível abrir a câmera. Procure a recepção.'));
-    return () => s?.getTracks().forEach((t) => t.stop());
-  }, []);
+  // Câmera traseira (ou a única disponível; câmeras virtuais como DroidCam entram pelo "Trocar câmera").
+  const { ligar, videoRef, erro, rotulo, podeTrocar, trocar } = useCamera();
+  const [semSinal, setSemSinal] = useState(false);
+  const mudos = useRef(0);
+  const v = videoRef;
 
   // Libera a foto da memória quando é descartada ou a tela fecha.
   useEffect(() => () => { if (foto) URL.revokeObjectURL(foto.url); }, [foto]);
@@ -75,6 +70,9 @@ export function Scanner({ lado, dica, onFoto, onPular, rotuloPular }) {
       const a = analisar(g.getImageData(0, 0, w, h).data, w, h);
       const d = avaliar(a, anterior.current);
       anterior.current = a.cinza;
+      // Imagem lisa (tela verde ou preta) por 3 s = câmera sem sinal.
+      mudos.current = a.nitidez < 1 ? mudos.current + 1 : 0;
+      setSemSinal(mudos.current >= 12);
       setDiag(d);
       contador.current = d.pronto ? contador.current + 1 : 0;
       setFirmes(contador.current);
@@ -90,6 +88,7 @@ export function Scanner({ lado, dica, onFoto, onPular, rotuloPular }) {
   const pronto = diag?.pronto;
   const cor = pronto ? 'border-emerald-400' : 'border-white/90';
   const mensagem = !dims ? 'Abrindo a câmera…'
+    : semSinal ? 'A câmera não está enviando imagem. Toque em "Trocar câmera".'
     : !diag ? 'Coloque o documento dentro da moldura.'
     : diag.pouca ? 'Pouca luz. Vá para um local mais claro.'
     : diag.muita ? 'Luz demais ou reflexo. Incline um pouco o documento.'
@@ -111,7 +110,7 @@ export function Scanner({ lado, dica, onFoto, onPular, rotuloPular }) {
   return (
     <div className="flex w-full flex-col items-center gap-5">
       <div className="relative w-full max-w-4xl overflow-hidden rounded-3xl bg-black" style={{ aspectRatio: aspecto }}>
-        <video ref={v} autoPlay playsInline muted onLoadedMetadata={quandoPronto} onLoadedData={quandoPronto} className="h-full w-full object-cover" />
+        <video ref={ligar} autoPlay playsInline muted onLoadedMetadata={quandoPronto} onLoadedData={quandoPronto} className="h-full w-full object-cover" />
         {caixa && (
           <div className="pointer-events-none absolute" style={{ ...caixa, boxShadow: '0 0 0 9999px rgba(0,0,0,0.6)' }}>
             <div className={`absolute inset-0 rounded-2xl border-4 transition-colors ${cor}`} />
@@ -131,8 +130,10 @@ export function Scanner({ lado, dica, onFoto, onPular, rotuloPular }) {
         <Indicador ok={diag?.luz} nome="Luz" /><Indicador ok={diag?.foco} nome="Foco" /><Indicador ok={diag?.firme} nome="Firme" />
       </div>
       <p className="text-center text-2xl font-medium text-tinta/80">{dica}</p>
+      {rotulo && <p className="text-center text-lg text-tinta/60">Câmera: {rotulo}</p>}
       <div className="flex flex-wrap justify-center gap-4">
         <Botao disabled={!dims} onClick={capturar}><Icone nome="camera" className="h-12 w-12" />Fotografar agora</Botao>
+        {podeTrocar && <Botao cor="claro" onClick={trocar}><Icone nome="camera" className="h-12 w-12" />Trocar câmera</Botao>}
         {onPular && <Botao cor="claro" onClick={onPular}>{rotuloPular}</Botao>}
       </div>
     </div>

@@ -31,7 +31,13 @@ export async function enviarDocumento(stayId, blob) {
   });
   if (r.status === 401) { token = null; throw new Error('A sessão do totem expirou. Tente de novo.'); }
   const j = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(j?.message || `Erro ${r.status}`);
+  if (!r.ok) {
+    const detalhes = j?.details ?? [];
+    throw Object.assign(new Error(j?.message || `Erro ${r.status}`), {
+      codigo: (detalhes.find((d) => d.startsWith('codigo: ')) || '').slice(8),
+      faltou: detalhes.filter((d) => d.startsWith('campo não lido: ')).map((d) => d.slice(16)),
+    });
+  }
   return j;
 }
 

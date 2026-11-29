@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite --port 5174",
     "build": "vite build",
-    "teste:qualidade": "node teste-qualidade.mjs"
+    "teste:qualidade": "node teste-qualidade.mjs",
+    "teste:camera": "node teste-camera.mjs"
   },
   "dependencies": {
     "react": "18.3.1",
