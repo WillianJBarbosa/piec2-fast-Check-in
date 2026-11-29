@@ -41,3 +41,15 @@ Use o `iniciar-tudo.ps1` da raiz do projeto, ou manualmente:
 - A comparação facial ainda não tem prova de vida nem limites calibrados (M19).
 - As fotos ficam só na memória do navegador e são liberadas ao enviar, ao terminar ou após 90 s sem toque.
 - Use **só documentos fictícios** e fotos suas ou de quem autorizou nos testes.
+
+## Câmera do celular (DroidCam) ou outra câmera
+
+- O totem abre a câmera traseira/padrão; se a câmera recusar a resolução pedida (comum em câmeras virtuais), ele tenta pedidos mais simples até funcionar.
+- Com mais de uma câmera instalada aparece o botão **Trocar câmera**; a escolha fica lembrada neste navegador.
+- Se a imagem vier lisa (tela verde/preta) por ~3 s, o scanner avisa "A câmera não está enviando imagem".
+- DroidCam: abra o DroidCam Client, conecte ao celular e confira a prévia **antes** de abrir o totem; feche outros programas que usem a câmera. A versão gratuita limita a 640x480; para documentos prefira resolução HD (versão paga, Iriun, Camo ou iVCam).
+- Teste unitário: `npm run teste:camera`.
+
+## Documento lido pela metade
+
+Se o OCR não achar algum campo (por exemplo o CPF, que muitos RGs antigos não trazem), a API não grava nada incompleto e responde `DOCUMENTO_INCOMPLETO`. O totem então abre a tela **Conferir** em modo digitação, com as fotos ao lado e o aviso "Não conseguimos ler: CPF, número do documento". O hóspede digita os dados, a ficha é criada pelo caminho normal (`POST /guests` + `POST /fnrh-registrations`) e, se ele aceitou a biometria, a comparação do rosto também é feita. A API não devolve os campos que o OCR conseguiu ler, por isso todos os campos começam em branco.

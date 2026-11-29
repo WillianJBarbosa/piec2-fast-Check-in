@@ -1,3 +1,4 @@
+import { useCamera } from './useCamera';
 import { useEffect, useRef, useState } from 'react';
 import { api, enviarDocumento, paraBase64 } from './api';
 import { Icone, Svg } from './Icone';
@@ -15,18 +16,9 @@ const Grande = ({ cor = 'noite', ...p }) => (
 
 /* Câmera ao vivo com moldura-guia e botão grande de foto */
 function Camera({ frente, onFoto, assistido }) {
-  const v = useRef();
-  const [erro, setErro] = useState('');
+  const { ligar, videoRef: v, erro, rotulo, podeTrocar, trocar } = useCamera({ facing: frente ? 'user' : 'environment', largura: 1280, altura: 720 });
   const [foto, setFoto] = useState(null);
   const [pronta, setPronta] = useState(false);
-  useEffect(() => {
-    let s;
-    if (!navigator.mediaDevices?.getUserMedia) { setErro('Não foi possível abrir a câmera. Procure a recepção.'); return; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: frente ? 'user' : 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } })
-      .then((st) => { s = st; if (v.current) v.current.srcObject = st; })
-      .catch(() => setErro('Não foi possível abrir a câmera. Procure a recepção.'));
-    return () => s?.getTracks().forEach((t) => t.stop());
-  }, [frente]);
   // Libera a foto da memória do navegador quando ela é descartada ou a tela fecha.
   useEffect(() => () => { if (foto) URL.revokeObjectURL(foto.url); }, [foto]);
   const tirar = () => {
@@ -41,7 +33,7 @@ function Camera({ frente, onFoto, assistido }) {
       <div className="relative w-full max-w-3xl overflow-hidden rounded-3xl bg-black">
         {foto ? <img src={foto.url} alt="Foto tirada" className="w-full" /> : (
           <>
-            <video ref={v} autoPlay playsInline muted onLoadedData={() => setPronta(true)} className={`w-full ${frente ? '-scale-x-100' : ''}`} />
+            <video ref={ligar} autoPlay playsInline muted onLoadedData={() => setPronta(true)} className={`w-full ${frente ? '-scale-x-100' : ''}`} />
             <div className={`pointer-events-none absolute inset-0 m-auto border-8 border-white/90 ${frente ? 'h-4/5 w-1/2 rounded-[50%]' : 'h-3/4 w-5/6 rounded-3xl'}`} />
           </>
         )}
@@ -54,7 +46,13 @@ function Camera({ frente, onFoto, assistido }) {
           <Grande cor="claro" onClick={() => setFoto(null)}><Svg nome="refazer" className="h-10 w-10" />Tirar outra</Grande>
           <Grande cor="latao" onClick={() => onFoto(foto)}><Svg nome="check" className="h-10 w-10" />Usar esta foto</Grande>
         </div>
-      ) : <Grande disabled={!pronta} onClick={tirar}><Icone nome="camera" className="h-12 w-12" />{pronta ? 'Tirar foto' : 'Abrindo a câmera…'}</Grande>}
+      ) : (
+        <div className="flex flex-wrap justify-center gap-4">
+          <Grande disabled={!pronta} onClick={tirar}><Icone nome="camera" className="h-12 w-12" />{pronta ? 'Tirar foto' : 'Abrindo a câmera…'}</Grande>
+          {podeTrocar && <Grande cor="claro" onClick={trocar}>Trocar câmera</Grande>}
+        </div>
+      )}
+      {rotulo && !foto && <p className="text-lg text-tinta/60">Câmera: {rotulo}</p>}
     </div>
   );
 }
@@ -76,6 +74,7 @@ export default function App() {
   const [manual, setManual] = useState(false);
   const [revisar, setRevisar] = useState(false);
   const [falha, setFalha] = useState('');
+  const [faltou, setFaltou] = useState([]); // campos que o OCR não leu (modo digitação)
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [ajuda, setAjuda] = useState(false);
@@ -86,7 +85,7 @@ export default function App() {
   const execucao = useRef(0);
 
   const soltarFotos = () => { if (urls.current) { Object.values(urls.current).forEach((u) => u && URL.revokeObjectURL(u)); urls.current = null; } setFotosUrl(null); };
-  const recomecar = () => { soltarFotos(); execucao.current++; setFaceOk(false); setFnrhId(null); setConfirmada(false); setEtapa('inicio'); setAceito(false); setFrente(null); setVerso(null); setSelfie(null); setDados(VAZIO); setMotivos([]); setNoites(1); setErro(''); setAjuda(false); setAssistido(false); setStayId(null); setGuestId(null); setOriginal(''); setManual(false); setRevisar(false); setFalha(''); };
+  const recomecar = () => { soltarFotos(); execucao.current++; setFaceOk(false); setFnrhId(null); setConfirmada(false); setEtapa('inicio'); setAceito(false); setFrente(null); setVerso(null); setSelfie(null); setDados(VAZIO); setMotivos([]); setNoites(1); setErro(''); setAjuda(false); setAssistido(false); setStayId(null); setGuestId(null); setOriginal(''); setManual(false); setRevisar(false); setFalha(''); setFaltou([]); };
 
   // Sem toque por 90 s: volta ao início e apaga fotos e dados da memória.
   // Não conta enquanto o sistema lê o documento ('ler') nem na tela final, que tem tempo próprio.
@@ -153,7 +152,20 @@ export default function App() {
       urls.current = { frente: URL.createObjectURL(fF.blob), verso: fV ? URL.createObjectURL(fV.blob) : null };
       setFotosUrl(urls.current);
       setFrente(null); setVerso(null); setSelfie(null); setEtapa('conferir');
-    } catch (e) { if (id === execucao.current) { setFalha(e.message); setEtapa('falha'); } }
+    } catch (e) {
+      if (id !== execucao.current) return;
+      if (e.codigo === 'DOCUMENTO_INCOMPLETO') { digitarFaltantes(e.faltou, fF, fV); return; }
+      setFalha(e.message); setEtapa('falha');
+    }
+  }
+  // O OCR leu só parte do documento e a API não grava nada incompleto: o hóspede digita os dados
+  // vendo as fotos que acabou de tirar. Frente e selfie ficam na memória para comparar o rosto no envio.
+  function digitarFaltantes(campos, fF, fV) {
+    soltarFotos();
+    urls.current = { frente: URL.createObjectURL(fF.blob), verso: fV ? URL.createObjectURL(fV.blob) : null };
+    setFotosUrl(urls.current);
+    setManual(true); setDados(VAZIO); setOriginal(''); setMotivos([]); setRevisar(false); setFaltou(campos ?? []);
+    setEtapa('conferir');
   }
   async function enviar() {
     setOcupado(true); setErro('');
@@ -164,10 +176,11 @@ export default function App() {
         const g = await api('/guests', { method: 'POST', body: corpo });
         const fr = await api('/fnrh-registrations', { method: 'POST', body: { stayId: sid, guestId: g.id } });
         setFnrhId(fr.id);
+        if (faceOk && selfie && frente) await compararRosto(fr.id, g.id, frente.blob, selfie.blob);
       } else if (JSON.stringify(dados) !== original) {
         await api(`/guests/${guestId}`, { method: 'PUT', body: corpo });
       }
-      soltarFotos(); setSelfie(null); setEtapa('fim');
+      soltarFotos(); setSelfie(null); setFrente(null); setVerso(null); setEtapa('fim');
     } catch (e) { setErro(e.message); }
     setOcupado(false);
   }
@@ -258,11 +271,11 @@ export default function App() {
           <p className="text-center text-2xl">{falha}</p>
           <Grande cor="latao" onClick={() => { setFrente(null); setVerso(null); setSelfie(null); setEtapa('frente'); }}><Svg nome="refazer" className="h-10 w-10" />Fotografar o documento de novo</Grande>
           {frente && <Grande cor="claro" onClick={() => processar(selfie, frente, verso)}>Tentar de novo com as mesmas fotos</Grande>}
-          <Grande cor="claro" onClick={() => { setManual(true); setDados(VAZIO); setMotivos([]); setEtapa('conferir'); }}>Digitar meus dados</Grande>
+          <Grande cor="claro" onClick={() => { frente ? digitarFaltantes([], frente, verso) : (setManual(true), setDados(VAZIO), setMotivos([]), setEtapa('conferir')); }}>Digitar meus dados</Grande>
         </>)}
 
         {etapa === 'conferir' && (
-          <Conferir dados={dados} setDados={setDados} fotos={fotosUrl} manual={manual} revisar={revisar} erro={erro} ocupado={ocupado} aoEnviar={enviar} />
+          <Conferir dados={dados} setDados={setDados} fotos={fotosUrl} manual={manual} faltou={faltou} revisar={revisar} erro={erro} ocupado={ocupado} aoEnviar={enviar} />
         )}
 
         {etapa === 'fim' && (<>
