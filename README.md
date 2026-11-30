@@ -175,7 +175,7 @@ A API chama o serviço de OCR (`ocr-servico/`, M14) e cria o hóspede e a FNRH *
 
 1. **Consentimento primeiro.** Sem `consentAccepted=true` a resposta é **422** e a imagem nem é enviada ao OCR.
 2. A API envia a imagem ao serviço (`OCR_URL`, `OCR_API_KEY`), lê o resultado e valida os cinco campos (nome, CPF com 11 dígitos, data de nascimento no passado, tipo e número do documento).
-3. Se o OCR não leu algum campo, a resposta é **422 `DOCUMENTO_INCOMPLETO`** com os campos que faltaram, e **nada é gravado**. Fotografe de novo ou cadastre o hóspede manualmente em `POST /api/v1/guests`.
+3. Se o OCR não leu algum campo, a resposta é **422 `DOCUMENTO_INCOMPLETO`** com os campos que faltaram e **nada é gravado**. A resposta também traz, em `partial`, os campos que **foram** lidos (`fullName`, `cpf`, `dateOfBirth`, `documentType`, `documentNumber`), para o totem pré-preencher e o hóspede digitar só o que falta; é a única resposta de erro com dado pessoal, vai só a quem enviou o documento, com `Cache-Control: no-store`, e nunca entra em mensagem nem em log. Fotografe de novo ou cadastre o hóspede manualmente em `POST /api/v1/guests`.
 4. Com os cinco campos, a API cria o hóspede (com o consentimento `CHECKIN_FNRH`) e a FNRH `PENDING` na mesma transação. A resposta (**201**) traz `fnrh`, os dados lidos completos em `extracted` (para conferir com o documento), `reviewRequired` e `reviewReasons`. `reviewRequired: true` quer dizer que o OCR ficou em dúvida (campo inferido ou CPF inválido).
 5. O recepcionista corrige o que estiver errado com `PUT /api/v1/guests/{id}` e confirma com `POST /api/v1/fnrh-registrations/{id}/confirm`, que muda o status para `CONFIRMED` e limpa o `reviewRequired`.
 
