@@ -36,13 +36,17 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -213,6 +217,57 @@ class FnrhDocumentApiTest {
 
         assertThat(guestRepository.count()).isZero();
         assertThat(fnrhRegistrationRepository.count()).isZero();
+    }
+
+    @Test
+    void anIncompleteDocumentReturnsTheFieldsThatWereReadAndStoresNothing() throws Exception {
+        when(ocrClient.read(any(), anyString())).thenReturn(reading(null, "1985-09-03", true, List.of()));
+
+        upload(stayId, "true")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(jsonPath("$.details", hasItem("campo não lido: CPF")))
+                .andExpect(jsonPath("$.partial.fullName").value("PESSOA DE TESTE"))
+                .andExpect(jsonPath("$.partial.dateOfBirth").value("1985-09-03"))
+                .andExpect(jsonPath("$.partial.documentType").value("CNH"))
+                .andExpect(jsonPath("$.partial.documentNumber").value("TESTE-123"))
+                .andExpect(jsonPath("$.partial.cpf").doesNotExist());
+
+        assertThat(guestRepository.count()).isZero();
+        assertThat(fnrhRegistrationRepository.count()).isZero();
+    }
+
+    @Test
+    void aMisreadCpfComesBackSoTheGuestOnlyFixesIt() throws Exception {
+        when(ocrClient.read(any(), anyString())).thenReturn(reading("1114447773", "1985-09-03", true, List.of()));
+
+        upload(stayId, "true")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.details", hasItem("campo não lido: CPF")))
+                .andExpect(jsonPath("$.partial.cpf").value("1114447773"))
+                .andExpect(jsonPath("$.partial.fullName").value("PESSOA DE TESTE"));
+    }
+
+    @Test
+    void personalDataNeverAppearsInTheErrorMessageOrDetails() throws Exception {
+        when(ocrClient.read(any(), anyString())).thenReturn(reading(null, "1985-09-03", true, List.of()));
+
+        upload(stayId, "true")
+                .andExpect(jsonPath("$.message", not(containsString("PESSOA DE TESTE"))))
+                .andExpect(jsonPath("$.message", not(containsString("TESTE-123"))))
+                .andExpect(jsonPath("$.details[*]", everyItem(not(containsString("PESSOA DE TESTE")))))
+                .andExpect(jsonPath("$.details[*]", everyItem(not(containsString("TESTE-123")))));
+    }
+
+    @Test
+    void otherOcrErrorsCarryNoPartialData() throws Exception {
+        when(ocrClient.read(any(), anyString()))
+                .thenThrow(new OcrException(422, "IMAGEM_ILEGIVEL", "Não consegui ler a imagem."));
+
+        upload(stayId, "true")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.details", hasItem("codigo: IMAGEM_ILEGIVEL")))
+                .andExpect(jsonPath("$.partial").doesNotExist());
     }
 
     @Test
