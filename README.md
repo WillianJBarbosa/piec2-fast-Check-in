@@ -264,3 +264,31 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8080/api/v1/fnrh-registrat
 ```
 
 Limitações: a **prova de vida** (impedir foto de foto) e o **ajuste dos limites** de decisão com mais pares são da M19; os limites atuais (85% e 115% do limiar do modelo) são um ponto de partida, e a amostra da M10 foi pequena. Os testes automáticos da API Java simulam o serviço facial; o teste com o DeepFace de verdade é o passo manual acima.
+
+## Envio ao PMS (M20)
+
+Depois que o recepcionista confirma a FNRH (`POST /api/v1/fnrh-registrations/{id}/confirm`), ela pode ser enviada ao sistema do hotel (PMS) com `POST /api/v1/fnrh-registrations/{id}/send-to-pms` (perfis ADMIN e RECEPCIONISTA; o TOTEM recebe 403). Como não há PMS real, o projeto traz um **PMS simulado** em `pms-simulado/` (Python, só biblioteca padrão, roda sem internet).
+
+- **Idempotência.** O envio leva o cabeçalho `Idempotency-Key: fnrh-<id da FNRH>`, fixo por FNRH. O PMS devolve o mesmo recibo se receber de novo, e a API não chama o PMS para uma FNRH já enviada (responde 200 com `pmsStatus: SENT`). Resultado: a FNRH chega **uma única vez**, mesmo com o envio repetido.
+- **Falhas.** Rede, timeout, 429 e 5xx são repetidos até `PMS_MAX_ATTEMPTS` vezes (padrão 3, com espera de `PMS_RETRY_DELAY_MILLIS` x nº da tentativa). Recusas (chave inválida, dados recusados) não são repetidas. Se todas falharem, a FNRH continua `CONFIRMED` e fica com `pmsStatus: SEND_ERROR` ("erro de envio"); a resposta é 503 (indisponível), 504 (demorou) ou 502 (recusa), com `details: ["codigo: ..."]` e sem dado pessoal. Basta chamar o endpoint de novo para reenviar. `409 FNRH_NAO_CONFIRMADA` se a FNRH não foi confirmada.
+- **Situação na FNRH:** `pmsStatus` (`NOT_SENT`, `SENT`, `SEND_ERROR`), `pmsAttempts` (soma dos reenvios) e `pmsSentAt`. Migração V9. Nenhum dado pessoal é gravado nessa etapa.
+- **Privacidade.** O que vai ao PMS (nome, CPF, nascimento, documento, estadia) só existe na memória durante o envio. A leitura dos dados do hóspede é auditada, e o envio e o erro entram na auditoria (recurso `FNRH`).
+
+Configuração (veja `.env.example`): `PMS_URL` (padrão `http://127.0.0.1:8003`), `PMS_API_KEY` (a mesma do PMS), `PMS_TIMEOUT_SECONDS`, `PMS_MAX_ATTEMPTS`, `PMS_RETRY_DELAY_MILLIS`.
+
+```powershell
+# Janela do PMS simulado (precisa só de Python; não há o que instalar)
+cd pms-simulado
+$env:PMS_API_KEY = "<a mesma PMS_API_KEY do .env>"
+python app.py                                   # porta 8003
+# Para demonstrar as tentativas: os 2 primeiros envios falham
+$env:PMS_FALHAS_INICIAIS = "2"; python app.py
+
+# Enviar uma FNRH confirmada (rode duas vezes: o PMS registra uma só)
+Invoke-RestMethod -Method Post -Uri "http://localhost:8080/api/v1/fnrh-registrations/$fnrhId/send-to-pms" -Headers $headers
+# O que o PMS recebeu (sem dados pessoais) e zerar entre ensaios
+Invoke-RestMethod -Uri http://127.0.0.1:8003/api/v1/fnrh -Headers @{ "X-Api-Key" = $env:PMS_API_KEY }
+Invoke-RestMethod -Method Delete -Uri http://127.0.0.1:8003/api/v1/fnrh -Headers @{ "X-Api-Key" = $env:PMS_API_KEY }
+```
+
+Limitações: o PMS simulado guarda tudo em memória (reiniciar zera) e não imita nenhum PMS comercial; o contrato (`fnrh_id`, `estadia_id`, `hotel_id`, `entrada`, `saida`, `hospede{...}`) é nosso e teria de ser adaptado a um PMS real. O envio é acionado pelo endpoint; o painel e o totem ainda não têm botão para ele.

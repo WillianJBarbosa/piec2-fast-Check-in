@@ -4,6 +4,7 @@ import br.com.fastcheckin.common.ResourceNotFoundException;
 import br.com.fastcheckin.domain.consent.ConsentRequiredException;
 import br.com.fastcheckin.domain.facial.FacialException;
 import br.com.fastcheckin.domain.ocr.OcrException;
+import br.com.fastcheckin.domain.pms.PmsException;
 import br.com.fastcheckin.security.InvalidCredentialsException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -47,6 +48,12 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(FacialException.class)
     public ResponseEntity<ApiError> handleFacial(FacialException exception) {
+        return build(HttpStatus.valueOf(exception.getStatus()), exception.getMessage(),
+                List.of("codigo: " + exception.getCode()));
+    }
+
+    @ExceptionHandler(PmsException.class)
+    public ResponseEntity<ApiError> handlePms(PmsException exception) {
         return build(HttpStatus.valueOf(exception.getStatus()), exception.getMessage(),
                 List.of("codigo: " + exception.getCode()));
     }
