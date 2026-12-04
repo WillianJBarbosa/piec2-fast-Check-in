@@ -2,4 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
-body { @apply bg-marmore font-sans text-tinta antialiased; }
+body { @apply bg-papel font-sans text-tinta antialiased; }
+
+/* Linhas onduladas bem discretas (as mesmas do site), usadas na barra lateral e no painel de login. */
+.padrao-topo {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='240' viewBox='0 0 400 240' fill='none' stroke='white' stroke-opacity='0.04' stroke-width='1.2'%3E%3Cpath d='M0 20Q50 -10 100 20T200 20T300 20T400 20'/%3E%3Cpath d='M0 62Q50 28 100 62T200 62T300 62T400 62'/%3E%3Cpath d='M0 108Q50 82 100 108T200 108T300 108T400 108'/%3E%3Cpath d='M0 150Q50 114 100 150T200 150T300 150T400 150'/%3E%3Cpath d='M0 196Q50 172 100 196T200 196T300 196T400 196'/%3E%3C/svg%3E");
+  background-size: 400px 240px;
+}
+
+/* A tela nova aparece suavemente ao trocar de menu. */
+@keyframes tela-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.tela-entra { animation: tela-entra 0.3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tela-entra { animation: none; } }
