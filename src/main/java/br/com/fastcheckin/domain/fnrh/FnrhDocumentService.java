@@ -13,7 +13,9 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -65,7 +67,8 @@ public class FnrhDocumentService {
 
     /**
      * O hóspede só é criado com os cinco campos válidos. Se o OCR não leu
-     * algum, nada é gravado e a resposta diz quais faltaram.
+     * algum, nada é gravado e a resposta diz quais faltaram e leva os que foram
+     * lidos, para o hóspede digitar só o que falta.
      */
     static GuestPersonalData toPersonalData(OcrReading reading) {
         List<String> missing = new ArrayList<>();
@@ -97,10 +100,40 @@ public class FnrhDocumentService {
                     "DOCUMENTO_INCOMPLETO",
                     "Não consegui ler todos os dados do documento (faltou: " + String.join(", ", missing)
                             + "). Fotografe de novo ou cadastre o hóspede manualmente.",
-                    missing.stream().map(field -> "campo não lido: " + field).toList()
+                    missing.stream().map(field -> "campo não lido: " + field).toList(),
+                    readFields(fullName, cpf, dateOfBirth, documentType, documentNumber)
             );
         }
         return new GuestPersonalData(fullName, cpf, dateOfBirth, documentType, documentNumber);
+    }
+
+    /**
+     * Os campos que o OCR leu e passam nas regras, mais o CPF mesmo com dígitos
+     * errados (o hóspede só corrige). Só sai pela resposta de erro ao dispositivo
+     * que enviou o documento; nunca vai para mensagem nem para log.
+     */
+    private static Map<String, String> readFields(
+            String fullName, String cpf, LocalDate dateOfBirth, DocumentType documentType, String documentNumber) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        if (fullName != null && fullName.length() <= 200) {
+            fields.put("fullName", fullName);
+        }
+        if (cpf != null) {
+            String digits = cpf.replaceAll("\\D", "");
+            if (!digits.isEmpty() && digits.length() <= 11) {
+                fields.put("cpf", digits);
+            }
+        }
+        if (dateOfBirth != null && dateOfBirth.isBefore(LocalDate.now())) {
+            fields.put("dateOfBirth", dateOfBirth.toString());
+        }
+        if (documentType != null) {
+            fields.put("documentType", documentType.name());
+        }
+        if (documentNumber != null && documentNumber.length() <= 30) {
+            fields.put("documentNumber", documentNumber);
+        }
+        return fields;
     }
 
     private static String clean(String value) {

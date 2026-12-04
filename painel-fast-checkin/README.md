@@ -2,6 +2,28 @@
 
 React + JavaScript + Tailwind CSS (Vite). Conversa com a API Java pela rota `/api`, usando um proxy do Vite.
 
+O visual foi refeito para combinar com o site de apresentação (`site-fast-checkin`): mesmas fontes, azul acinzentado e dourado. **A lógica e as chamadas à API não mudaram**; só o visual.
+
+## Usar de verdade (dados reais, sem demonstração)
+
+O painel só usa dados reais quando você o abre com `npm.cmd run dev` (ou pelo `iniciar.bat`), com a API Java e o PostgreSQL no ar: nesse modo não existe a faixa amarela de demonstração e o login confere o usuário no banco. Se a API estiver desligada, a tela de entrada avisa em vez de dar erro solto.
+
+**Primeiro acesso, senha esquecida ou banco sem usuários:** o administrador inicial só é criado quando a tabela de usuários está vazia (a API usa `ADMIN_USERNAME` e `ADMIN_PASSWORD`). Para criar ou redefinir um usuário direto no banco, use o `criar-usuario.bat` (fica na raiz do repositório, junto do `iniciar.bat`): ele pergunta usuário, perfil e senha. Quem já entra como administrador cria os outros usuários pela tela **Usuários** do painel.
+
+## Ver o painel sem a API (modo demonstração)
+
+Só para mostrar as telas num computador sem a API. Não use na apresentação com dados reais.
+
+```powershell
+npm install
+npm run demo
+```
+Abra http://localhost:5173 e entre com **qualquer usuário e senha** (use `admin` para ver também Usuários e Auditoria). Os dados são fictícios e ficam só na memória da página (somem ao recarregar). Uns 20 segundos depois do login "chega" um check-in do totem, para mostrar a atualização automática. Nada disso roda no `npm run dev` normal.
+
+## Ligação com o site
+- No site, o botão **Sou cliente** abre este painel (`http://localhost:5173`; em outro endereço, defina `VITE_URL_PAINEL` no `.env` do site).
+- Aqui, **Voltar ao site** leva ao site (`http://localhost:5175`; em outro endereço, defina `VITE_URL_SITE` num arquivo `.env` desta pasta).
+
 ## Como rodar
 
 1. Suba a API Java com as variáveis de login definidas (além das de banco e criptografia):
@@ -20,6 +42,8 @@ React + JavaScript + Tailwind CSS (Vite). Conversa com a API Java pela rota `/ap
    ```
 3. Abra http://localhost:5173 e entre com o usuário e a senha acima.
 
+Quer só ver as telas, sem API nem banco? Use `npm run demo` (veja acima).
+
 Se a API estiver em outra porta, mude o destino do proxy em `vite.config.js`.
 
 ## O que o painel faz
@@ -32,6 +56,18 @@ Se a API estiver em outra porta, mude o destino do proxy em `vite.config.js`.
 - Hotéis: listar; administradores adicionam e excluem.
 
 Documentos fictícios apenas. Não use dados reais nos testes.
+
+## Onde mexer no visual
+
+| O que | Onde |
+|---|---|
+| Cores (`ardosia`, `ouro`, `papel`) e fontes | `tailwind.config.js` |
+| Botões, selos de situação, tabelas, formulários | `src/ui.jsx` |
+| Menu lateral, resumo no topo, "Voltar ao site" | `src/App.jsx` |
+| Tela de entrada | `src/Login.jsx` |
+| Telas (Início, Hóspedes, Estadias, Fichas, Hotéis, Usuários, Auditoria) | `src/views.jsx` |
+| Ícones | `src/icons.jsx` |
+| API falsa do modo demonstração | `src/demo.js` |
 
 ## Limites
 - O resultado do rosto só aparece depois que o totem (ou outro cliente) chamar a comparação facial da API. A comparação precisa do `facial-servico` rodando.
