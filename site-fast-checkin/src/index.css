@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { scroll-behavior: smooth; }
+body { @apply bg-fundo font-sans text-tinta antialiased; }
+
+/* Linhas onduladas bem discretas, como curvas de nível, nas seções escuras. */
+.padrao-topo {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='240' viewBox='0 0 400 240' fill='none' stroke='white' stroke-opacity='0.04' stroke-width='1.2'%3E%3Cpath d='M0 20Q50 -10 100 20T200 20T300 20T400 20'/%3E%3Cpath d='M0 62Q50 28 100 62T200 62T300 62T400 62'/%3E%3Cpath d='M0 108Q50 82 100 108T200 108T300 108T400 108'/%3E%3Cpath d='M0 150Q50 114 100 150T200 150T300 150T400 150'/%3E%3Cpath d='M0 196Q50 172 100 196T200 196T300 196T400 196'/%3E%3C/svg%3E");
+  background-size: 400px 240px;
+}
+
+/* A foto do início chega um pouco ampliada e assenta devagar. */
+@keyframes zoom-suave { from { transform: scale(1.08); } to { transform: scale(1); } }
+.hero-zoom { animation: zoom-suave 1.8s ease-out both; }
+/* O cabeçalho aparece de leve ao abrir a página. */
+@keyframes entra-topo { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+.entra-topo { animation: entra-topo 0.9s ease-out 0.15s both; }
+/* Ao trocar de aba, a página nova aparece suavemente (o cabeçalho continua no lugar). */
+@keyframes pagina-entra { from { opacity: 0; } to { opacity: 1; } }
+.pagina-entra { animation: pagina-entra 0.45s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-zoom, .entra-topo, .pagina-entra { animation: none; }
+}
+
+/* Fundo da página de planos: o borrão só aparece no miolo (a largura dos planos) e some para as laterais,
+   deixando a foto normal nos cantos esquerdo e direito. A transição acontece por baixo dos cartões.
+   No celular e em telas estreitas fica tudo borrado. Para borrar mais ou menos largura, mude os valores em px. */
+.mascara-centro {
+  -webkit-mask-image: linear-gradient(to right, transparent calc(50% - 500px), #000 calc(50% - 360px), #000 calc(50% + 360px), transparent calc(50% + 500px));
+  mask-image: linear-gradient(to right, transparent calc(50% - 500px), #000 calc(50% - 360px), #000 calc(50% + 360px), transparent calc(50% + 500px));
+}
+@media (max-width: 1099px) {
+  .mascara-centro { -webkit-mask-image: none; mask-image: none; }
+}

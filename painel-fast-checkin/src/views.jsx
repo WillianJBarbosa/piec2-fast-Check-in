@@ -1,34 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api, data as dt } from './api';
+import * as I from './icons.jsx';
+import { Botao, Erro, Estado, ROSTO, Rosto, Rotulo, Selo, Tabela, Titulo, cartao, campo, situacao, useAcao } from './ui.jsx';
 
-/* ---------- peças de interface ---------- */
-const campo = 'rounded border border-tinta/20 bg-white px-3 py-2 focus:outline-2 focus:outline-latao';
-const Botao = ({ cor = 'noite', ...p }) => (
-  <button {...p} className={`rounded px-3 py-2 text-sm font-bold ${cor === 'noite' ? 'bg-noite text-white hover:bg-noite/90' : cor === 'latao' ? 'bg-latao text-noite hover:brightness-95' : 'border border-tinta/25 hover:bg-tinta/5'} disabled:opacity-60`} />
-);
-const Rotulo = ({ t, children }) => <label className="grid gap-1 text-sm font-medium">{t}{children}</label>;
-const Estado = ({ s }) => (
-  <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${s === 'CONFIRMED' ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}`}>
-    {{ CONFIRMED: 'Confirmada', PENDING: 'Pendente' }[s] ?? s}
-  </span>
-);
-const Revisar = () => <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-900">Revisar</span>;
-const situacao = (f) => (f.status === 'PENDING' && f.reviewRequired ? <Revisar /> : <Estado s={f.status} />);
-const ROSTO = {
-  COMPATIVEL: ['Compatível', 'bg-emerald-100 text-emerald-900'],
-  REVISAR: ['Revisar', 'bg-amber-100 text-amber-900'],
-  DIFERENTE: ['Diferente', 'bg-red-100 text-red-900'],
-};
-const Rosto = ({ f }) => {
-  if (!f.facialResult) return <span className="text-xs text-tinta/60">Não verificado</span>;
-  const [nome, cor] = ROSTO[f.facialResult] ?? [f.facialResult, 'bg-tinta/10'];
-  return (
-    <span className="grid gap-0.5">
-      <span className={`w-fit rounded-full px-2.5 py-0.5 text-xs font-bold ${cor}`}>{nome}</span>
-      {f.facialConfirmedManually && <span className="text-xs text-tinta/70">conferido pela recepção</span>}
-    </span>
-  );
-};
+/* ---------- regras de confirmação (a lógica é a mesma de antes; só o visual mudou) ---------- */
 const confirmar = (f, rodar) => {
   if (f.reviewRequired && !confirm('Você conferiu os dados com o documento do hóspede?')) return;
   const rostoPendente = (f.facialResult === 'REVISAR' || f.facialResult === 'DIFERENTE') && !f.facialConfirmedManually;
@@ -39,58 +14,57 @@ const confirmarRosto = (f, rodar) => {
   if (!confirm('Você conferiu pessoalmente que o hóspede é a pessoa do documento?')) return;
   rodar(() => api(`/fnrh-registrations/${f.id}/face-check/confirm`, { method: 'POST' }));
 };
-const Titulo = ({ t, sub }) => (
-  <header className="mb-6"><h1 className="text-2xl font-extrabold text-noite">{t}</h1>{sub && <p className="text-sm text-tinta/70">{sub}</p>}</header>
-);
-const Tabela = ({ cols, linhas, vazio }) => (
-  <div className="overflow-x-auto rounded border border-tinta/15 bg-white">
-    <table className="w-full text-left text-sm">
-      <thead className="bg-tinta/5"><tr>{cols.map((c) => <th key={c} className="px-3 py-2 font-bold">{c}</th>)}</tr></thead>
-      <tbody>
-        {linhas.length === 0 && <tr><td colSpan={cols.length} className="px-3 py-6 text-center text-tinta/60">{vazio}</td></tr>}
-        {linhas.map((l, i) => <tr key={i} className="border-t border-tinta/10">{l.map((c, j) => <td key={j} className="px-3 py-2">{c}</td>)}</tr>)}
-      </tbody>
-    </table>
-  </div>
-);
-
-/* roda uma ação na API, mostra o erro e recarrega os dados */
-function useAcao(recarregar) {
-  const [erro, setErro] = useState('');
-  const [ocupado, setOcupado] = useState(false);
-  const rodar = async (fn) => {
-    setOcupado(true); setErro('');
-    try { await fn(); await recarregar(); return true; }
-    catch (e) { setErro(e.message); return false; }
-    finally { setOcupado(false); }
-  };
-  return { erro, ocupado, rodar };
-}
-const Erro = ({ m }) => m && <p role="alert" className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{m}</p>;
 const nomeEstadia = (s, hoteis) => `${hoteis.find((h) => h.id === s.hotelId)?.name ?? 'Hotel'} · ${dt(s.arrivalDate)} a ${dt(s.departureDate)}`;
 
 /* ---------- telas ---------- */
-export function Inicio({ dados, recarregar, ir }) {
+function Resumo({ icone: Icone, rotulo, n, destaque, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`group flex items-center gap-4 rounded-2xl p-5 text-left shadow-cartao ring-1 transition hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-ouro/40 ${
+        destaque ? 'bg-red-50 ring-red-200' : 'bg-white ring-ardosia/10'
+      }`}
+    >
+      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${destaque ? 'bg-red-600 text-white' : 'bg-ardosia text-ouro-claro'}`}>
+        <Icone className="h-6 w-6" />
+      </span>
+      <span>
+        <span className={`block font-titulo text-3xl font-extrabold leading-none ${destaque ? 'text-red-800' : 'text-ardosia-escuro'}`}>{n}</span>
+        <span className="mt-1 block text-sm text-ardosia/80">{rotulo}</span>
+      </span>
+    </button>
+  );
+}
+
+export function Inicio({ dados, recarregar, ir, usuario }) {
   const { erro, ocupado, rodar } = useAcao(recarregar);
   const pend = dados.fnrh.filter((f) => f.status === 'PENDING').sort((a, b) => Number(b.reviewRequired) - Number(a.reviewRequired));
   const rev = pend.filter((f) => f.reviewRequired).length;
   const nomeH = (id) => dados.guests.find((g) => g.id === id)?.fullName ?? 'Hóspede';
   return (
     <>
-      <section className="relative mb-8 overflow-hidden rounded-lg">
-        <img src="/img/hotel-noite.jpg" alt="Fachada do hotel ao anoitecer" className="h-56 w-full object-cover md:h-72" />
-        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-noite/90 to-transparent p-6 text-white">
-          <h1 className="text-3xl font-extrabold">Painel da recepção</h1>
-          <p className="text-sm text-white/85">{dados.guests.length} hóspedes · {dados.stays.length} estadias · {pend.length} fichas pendentes · {rev} para revisar</p>
+      <section className="relative mb-6 overflow-hidden rounded-2xl shadow-cartao">
+        <img src="/img/hotel-noite.jpg" alt="Fachada do hotel ao anoitecer" className="h-48 w-full object-cover md:h-60" />
+        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-ardosia-escuro/95 via-ardosia-escuro/45 to-transparent p-6 text-white">
+          <p className="text-sm text-ouro-claro">Olá, {usuario}</p>
+          <h1 className="font-titulo text-3xl font-extrabold">Painel da recepção</h1>
         </div>
       </section>
-      <h2 className="mb-1 text-lg font-extrabold text-noite">Fichas para conferir</h2>
-      <p className="mb-3 text-sm text-tinta/70">Check-ins feitos no totem. As marcadas como “Revisar” vêm primeiro: confira com o documento do hóspede antes de confirmar.</p>
+
+      <section aria-label="Resumo" className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Resumo icone={I.Pessoas} rotulo="Hóspedes" n={dados.guests.length} onClick={() => ir('hospedes')} />
+        <Resumo icone={I.Calendario} rotulo="Estadias" n={dados.stays.length} onClick={() => ir('estadias')} />
+        <Resumo icone={I.FichaCheck} rotulo="Fichas pendentes" n={pend.length} onClick={() => ir('fichas')} />
+        <Resumo icone={I.Alerta} rotulo="Para revisar" n={rev} destaque={rev > 0} onClick={() => ir('fichas')} />
+      </section>
+
+      <h2 className="font-titulo text-lg font-extrabold text-ardosia-escuro">Fichas para conferir</h2>
+      <p className="mb-3 mt-1 text-sm text-ardosia/80">Check-ins feitos no totem. As marcadas como “Revisar” vêm primeiro: confira com o documento do hóspede antes de confirmar.</p>
       <Erro m={erro} />
       <Tabela cols={['Hóspede', 'Estadia', 'Situação', 'Ação']} vazio="Nenhuma ficha pendente. A lista se atualiza sozinha a cada 10 segundos."
-        linhas={pend.slice(0, 8).map((f) => [nomeH(f.guestId), nomeEstadia(dados.stays.find((s) => s.id === f.stayId) ?? {}, dados.hotels), situacao(f),
-          <Botao key="c" cor="latao" disabled={ocupado} onClick={() => confirmar(f, rodar)}>Confirmar ficha</Botao>])} />
-      {pend.length > 8 && <button onClick={() => ir('fichas')} className="mt-2 text-sm underline">Ver todas as fichas</button>}
+        linhas={pend.slice(0, 8).map((f) => [<span key="n" className="font-medium text-ardosia-escuro">{nomeH(f.guestId)}</span>, nomeEstadia(dados.stays.find((s) => s.id === f.stayId) ?? {}, dados.hotels), situacao(f),
+          <Botao key="c" cor="ouro" disabled={ocupado} onClick={() => confirmar(f, rodar)}><I.Check className="h-4 w-4" />Confirmar ficha</Botao>])} />
+      {pend.length > 8 && <button onClick={() => ir('fichas')} className="mt-3 text-sm font-semibold text-ardosia underline underline-offset-4">Ver todas as fichas</button>}
     </>
   );
 }
@@ -111,27 +85,30 @@ export function Hospedes({ dados, recarregar }) {
   };
   return (
     <>
-      <Titulo t="Hóspedes" sub="CPF e documento aparecem mascarados. Os dados completos ficam cifrados no banco." />
+      <Titulo icone={I.Pessoas} t="Hóspedes" sub="CPF e documento aparecem mascarados. Os dados completos ficam cifrados no banco." />
       <div className="mb-4 flex flex-wrap gap-3">
-        <input aria-label="Buscar hóspede" placeholder="Buscar pelo nome" value={busca} onChange={(e) => setBusca(e.target.value)} className={`${campo} min-w-0 flex-1`} />
-        <Botao onClick={() => setAberto(!aberto)}>{aberto ? 'Fechar' : 'Novo hóspede'}</Botao>
+        <div className="relative min-w-0 flex-1">
+          <I.Busca className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ardosia/60" />
+          <input aria-label="Buscar hóspede" placeholder="Buscar pelo nome" value={busca} onChange={(e) => setBusca(e.target.value)} className={`${campo} pl-9`} />
+        </div>
+        <Botao onClick={() => setAberto(!aberto)}>{aberto ? <><I.Fechar className="h-4 w-4" />Fechar</> : <><I.Mais className="h-4 w-4" />Novo hóspede</>}</Botao>
       </div>
       {aberto && (
-        <form onSubmit={salvar} className="mb-6 grid gap-4 rounded border border-tinta/15 bg-white p-5 md:grid-cols-2">
+        <form onSubmit={salvar} className={`mb-6 grid gap-4 md:grid-cols-2 ${cartao}`}>
           <Rotulo t="Nome completo"><input required value={f.fullName} onChange={set('fullName')} className={campo} /></Rotulo>
           <Rotulo t="CPF (11 dígitos)"><input required inputMode="numeric" value={f.cpf} onChange={set('cpf')} className={campo} /></Rotulo>
           <Rotulo t="Data de nascimento"><input required type="date" value={f.dateOfBirth} onChange={set('dateOfBirth')} className={campo} /></Rotulo>
           <Rotulo t="Tipo de documento"><select value={f.documentType} onChange={set('documentType')} className={campo}><option>RG</option><option>CNH</option></select></Rotulo>
           <Rotulo t="Número do documento"><input required value={f.documentNumber} onChange={set('documentNumber')} className={campo} /></Rotulo>
-          <label className="flex items-start gap-2 self-end text-sm"><input type="checkbox" checked={f.consent} onChange={set('consent')} className="mt-1 accent-latao" />
+          <label className="flex items-start gap-2 self-end text-sm text-ardosia-escuro"><input type="checkbox" checked={f.consent} onChange={set('consent')} className="mt-1 h-4 w-4 accent-ouro" />
             O hóspede autorizou o uso dos dados para o check-in (obrigatório).</label>
           <div className="md:col-span-2"><Erro m={erro} /><Botao disabled={ocupado || !f.consent}>Cadastrar hóspede</Botao></div>
         </form>
       )}
       {!aberto && <Erro m={erro} />}
       <Tabela cols={['Nome', 'CPF', 'Nascimento', 'Documento', '']} vazio="Nenhum hóspede encontrado."
-        linhas={filtrados.map((g) => [g.fullName, g.cpfMasked, dt(g.dateOfBirth), `${g.documentType} ${g.documentNumberMasked}`,
-          <Botao key="x" cor="claro" disabled={ocupado} onClick={() => confirm(`Excluir ${g.fullName}?`) && rodar(() => api(`/guests/${g.id}`, { method: 'DELETE' }))}>Excluir</Botao>])} />
+        linhas={filtrados.map((g) => [<span key="n" className="font-medium text-ardosia-escuro">{g.fullName}</span>, g.cpfMasked, dt(g.dateOfBirth), `${g.documentType} ${g.documentNumberMasked}`,
+          <Botao key="x" cor="perigo" disabled={ocupado} onClick={() => confirm(`Excluir ${g.fullName}?`) && rodar(() => api(`/guests/${g.id}`, { method: 'DELETE' }))}><I.Lixeira className="h-4 w-4" />Excluir</Botao>])} />
     </>
   );
 }
@@ -142,8 +119,8 @@ export function Estadias({ dados, recarregar }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <>
-      <Titulo t="Estadias" sub="Escolha o hotel e as datas de chegada e saída." />
-      <form onSubmit={(e) => { e.preventDefault(); rodar(() => api('/stays', { method: 'POST', body: f })); }} className="mb-6 grid gap-4 rounded border border-tinta/15 bg-white p-5 md:grid-cols-4">
+      <Titulo icone={I.Calendario} t="Estadias" sub="Escolha o hotel e as datas de chegada e saída." />
+      <form onSubmit={(e) => { e.preventDefault(); rodar(() => api('/stays', { method: 'POST', body: f })); }} className={`mb-6 grid gap-4 md:grid-cols-4 ${cartao}`}>
         <Rotulo t="Hotel"><select required value={f.hotelId} onChange={set('hotelId')} className={campo}><option value="">Selecione</option>{dados.hotels.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></Rotulo>
         <Rotulo t="Chegada"><input required type="date" value={f.arrivalDate} onChange={set('arrivalDate')} className={campo} /></Rotulo>
         <Rotulo t="Saída"><input required type="date" value={f.departureDate} onChange={set('departureDate')} className={campo} /></Rotulo>
@@ -151,8 +128,8 @@ export function Estadias({ dados, recarregar }) {
         <div className="md:col-span-4"><Erro m={erro} /></div>
       </form>
       <Tabela cols={['Hotel', 'Chegada', 'Saída', 'Situação', '']} vazio="Nenhuma estadia criada."
-        linhas={dados.stays.map((s) => [dados.hotels.find((h) => h.id === s.hotelId)?.name ?? '', dt(s.arrivalDate), dt(s.departureDate), <Estado key="e" s={s.status} />,
-          <Botao key="x" cor="claro" disabled={ocupado} onClick={() => confirm('Excluir esta estadia?') && rodar(() => api(`/stays/${s.id}`, { method: 'DELETE' }))}>Excluir</Botao>])} />
+        linhas={dados.stays.map((s) => [<span key="h" className="font-medium text-ardosia-escuro">{dados.hotels.find((h) => h.id === s.hotelId)?.name ?? ''}</span>, dt(s.arrivalDate), dt(s.departureDate), <Estado key="e" s={s.status} />,
+          <Botao key="x" cor="perigo" disabled={ocupado} onClick={() => confirm('Excluir esta estadia?') && rodar(() => api(`/stays/${s.id}`, { method: 'DELETE' }))}><I.Lixeira className="h-4 w-4" />Excluir</Botao>])} />
     </>
   );
 }
@@ -164,17 +141,22 @@ export function Fichas({ dados, recarregar }) {
   const [manual, setManual] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const ord = [...dados.fnrh].sort((a, b) => Number(b.reviewRequired) - Number(a.reviewRequired));
-  const linhas = ord.filter((x) => filtro === 'todas' || (filtro === 'pend' ? x.status === 'PENDING' : x.status === 'PENDING' && x.reviewRequired));
+  const filtros = {
+    revisar: (x) => x.status === 'PENDING' && x.reviewRequired,
+    pend: (x) => x.status === 'PENDING',
+    todas: () => true,
+  };
+  const linhas = ord.filter(filtros[filtro]);
   const abas = [['revisar', 'Para revisar'], ['pend', 'Pendentes'], ['todas', 'Todas']];
   return (
     <>
-      <Titulo t="Fichas FNRH" sub="O recepcionista confere os dados antes de confirmar a ficha." />
+      <Titulo icone={I.FichaCheck} t="Fichas FNRH" sub="O recepcionista confere os dados antes de confirmar a ficha." />
       <div className="mb-6">
-        <p className="mb-2 text-sm text-tinta/70">As fichas nascem sozinhas quando o totem lê o documento. Crie uma à mão só se o hóspede foi cadastrado manualmente.</p>
+        <p className="mb-2 text-sm text-ardosia/80">As fichas nascem sozinhas quando o totem lê o documento. Crie uma à mão só se o hóspede foi cadastrado manualmente.</p>
         <Botao cor="claro" onClick={() => setManual(!manual)}>{manual ? 'Fechar cadastro manual' : 'Criar ficha manualmente'}</Botao>
       </div>
       {manual && (
-      <form onSubmit={(e) => { e.preventDefault(); rodar(() => api('/fnrh-registrations', { method: 'POST', body: f })); }} className="mb-6 grid gap-4 rounded border border-tinta/15 bg-white p-5 md:grid-cols-3">
+      <form onSubmit={(e) => { e.preventDefault(); rodar(() => api('/fnrh-registrations', { method: 'POST', body: f })); }} className={`mb-6 grid gap-4 md:grid-cols-3 ${cartao}`}>
         <Rotulo t="Estadia"><select required value={f.stayId} onChange={set('stayId')} className={campo}><option value="">Selecione</option>{dados.stays.map((s) => <option key={s.id} value={s.id}>{nomeEstadia(s, dados.hotels)}</option>)}</select></Rotulo>
         <Rotulo t="Hóspede"><select required value={f.guestId} onChange={set('guestId')} className={campo}><option value="">Selecione</option>{dados.guests.map((g) => <option key={g.id} value={g.id}>{g.fullName}</option>)}</select></Rotulo>
         <div className="self-end"><Botao disabled={ocupado}>Criar ficha</Botao></div>
@@ -182,21 +164,23 @@ export function Fichas({ dados, recarregar }) {
       </form>
       )}
       {!manual && <Erro m={erro} />}
-      <div className="mb-3 flex gap-2" role="tablist">
+      <div className="mb-4 inline-flex rounded-full bg-white p-1 shadow-cartao ring-1 ring-ardosia/10" role="tablist">
         {abas.map(([id, nome]) => (
           <button key={id} role="tab" aria-selected={filtro === id} onClick={() => setFiltro(id)}
-            className={`rounded-full px-4 py-1.5 text-sm font-bold ${filtro === id ? 'bg-noite text-white' : 'border border-tinta/25'}`}>{nome}</button>
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${filtro === id ? 'bg-ardosia text-white' : 'text-ardosia hover:bg-ardosia-claro'}`}>
+            {nome} <span className={`ml-1 text-xs ${filtro === id ? 'text-ouro-claro' : 'text-ardosia/60'}`}>{dados.fnrh.filter(filtros[id]).length}</span>
+          </button>
         ))}
       </div>
       <Tabela cols={['Hóspede', 'Estadia', 'Situação', 'Rosto', 'Ação']} vazio="Nenhuma ficha neste filtro."
-        linhas={linhas.map((x) => [dados.guests.find((g) => g.id === x.guestId)?.fullName ?? '', nomeEstadia(dados.stays.find((s) => s.id === x.stayId) ?? {}, dados.hotels), situacao(x), <Rosto key="r" f={x} />,
+        linhas={linhas.map((x) => [<span key="n" className="font-medium text-ardosia-escuro">{dados.guests.find((g) => g.id === x.guestId)?.fullName ?? ''}</span>, nomeEstadia(dados.stays.find((s) => s.id === x.stayId) ?? {}, dados.hotels), situacao(x), <Rosto key="r" f={x} />,
           <div key="a" className="flex flex-wrap gap-2">
             {(x.facialResult === 'REVISAR' || x.facialResult === 'DIFERENTE') && !x.facialConfirmedManually && (
-              <Botao cor="claro" disabled={ocupado} onClick={() => confirmarRosto(x, rodar)}>Confirmar rosto</Botao>
+              <Botao tam="p" cor="claro" disabled={ocupado} onClick={() => confirmarRosto(x, rodar)}><I.Rosto className="h-4 w-4" />Confirmar rosto</Botao>
             )}
-            {x.status === 'PENDING' ? <Botao cor="latao" disabled={ocupado} onClick={() => confirmar(x, rodar)}>Confirmar</Botao>
-              : <Botao cor="claro" disabled={ocupado} onClick={() => rodar(() => api(`/fnrh-registrations/${x.id}`, { method: 'PUT', body: { status: 'PENDING' } }))}>Voltar a pendente</Botao>}
-            <Botao cor="claro" disabled={ocupado} onClick={() => confirm('Excluir esta ficha?') && rodar(() => api(`/fnrh-registrations/${x.id}`, { method: 'DELETE' }))}>Excluir</Botao>
+            {x.status === 'PENDING' ? <Botao tam="p" cor="ouro" disabled={ocupado} onClick={() => confirmar(x, rodar)}><I.Check className="h-4 w-4" />Confirmar</Botao>
+              : <Botao tam="p" cor="claro" disabled={ocupado} onClick={() => rodar(() => api(`/fnrh-registrations/${x.id}`, { method: 'PUT', body: { status: 'PENDING' } }))}>Voltar a pendente</Botao>}
+            <Botao tam="p" cor="perigo" disabled={ocupado} onClick={() => confirm('Excluir esta ficha?') && rodar(() => api(`/fnrh-registrations/${x.id}`, { method: 'DELETE' }))}><I.Lixeira className="h-4 w-4" />Excluir</Botao>
           </div>])} />
     </>
   );
@@ -207,24 +191,30 @@ export function Hoteis({ dados, recarregar, admin }) {
   const [nome, setNome] = useState('');
   return (
     <>
-      <section className="relative mb-6 overflow-hidden rounded-lg">
+      <section className="relative mb-6 overflow-hidden rounded-2xl shadow-cartao">
         <img src="/img/hotel-dia.jpg" alt="Fachada do hotel durante o dia" className="h-40 w-full object-cover" />
-        <h1 className="absolute bottom-4 left-5 text-2xl font-extrabold text-white drop-shadow">Hotéis</h1>
+        <div className="absolute inset-0 flex items-end bg-gradient-to-t from-ardosia-escuro/85 to-transparent p-5">
+          <h1 className="font-titulo text-2xl font-extrabold text-white">Hotéis</h1>
+        </div>
       </section>
       {admin ? (
         <form onSubmit={async (e) => { e.preventDefault(); if (await rodar(() => api('/hotels', { method: 'POST', body: { name: nome } }))) setNome(''); }} className="mb-4 flex gap-3">
           <input required aria-label="Nome do hotel" placeholder="Nome do hotel" value={nome} onChange={(e) => setNome(e.target.value)} className={`${campo} min-w-0 flex-1`} />
-          <Botao disabled={ocupado}>Adicionar hotel</Botao>
+          <Botao disabled={ocupado}><I.Mais className="h-4 w-4" />Adicionar hotel</Botao>
         </form>
-      ) : <p className="mb-4 text-sm text-tinta/70">Só administradores cadastram ou removem hotéis.</p>}
+      ) : <p className="mb-4 text-sm text-ardosia/80">Só administradores cadastram ou removem hotéis.</p>}
       <Erro m={erro} />
       <Tabela cols={admin ? ['Hotel', ''] : ['Hotel']} vazio="Nenhum hotel cadastrado."
-        linhas={dados.hotels.map((h) => admin ? [h.name, <Botao key="x" cor="claro" disabled={ocupado} onClick={() => confirm(`Excluir ${h.name}?`) && rodar(() => api(`/hotels/${h.id}`, { method: 'DELETE' }))}>Excluir</Botao>] : [h.name])} />
+        linhas={dados.hotels.map((h) => admin
+          ? [<span key="n" className="font-medium text-ardosia-escuro">{h.name}</span>, <Botao key="x" cor="perigo" disabled={ocupado} onClick={() => confirm(`Excluir ${h.name}?`) && rodar(() => api(`/hotels/${h.id}`, { method: 'DELETE' }))}><I.Lixeira className="h-4 w-4" />Excluir</Botao>]
+          : [<span key="n" className="font-medium text-ardosia-escuro">{h.name}</span>])} />
     </>
   );
 }
 
 /* ---------- telas só do administrador ---------- */
+const PERFIL = { ADMIN: ['Administrador', 'ouro'], TOTEM: ['Totem', 'cinza'] };
+
 export function Usuarios() {
   const [lista, setLista] = useState([]);
   const [f, setF] = useState({ username: '', password: '', role: 'RECEPCIONISTA' });
@@ -234,8 +224,8 @@ export function Usuarios() {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <>
-      <Titulo t="Usuários" sub="Crie um usuário RECEPCIONISTA só para o totem, em vez de usar o admin." />
-      <form onSubmit={async (e) => { e.preventDefault(); if (await rodar(() => api('/users', { method: 'POST', body: f }))) setF({ username: '', password: '', role: 'RECEPCIONISTA' }); }} className="mb-6 grid gap-4 rounded border border-tinta/15 bg-white p-5 md:grid-cols-4">
+      <Titulo icone={I.Pessoa} t="Usuários" sub="Crie um usuário RECEPCIONISTA só para o totem, em vez de usar o admin." />
+      <form onSubmit={async (e) => { e.preventDefault(); if (await rodar(() => api('/users', { method: 'POST', body: f }))) setF({ username: '', password: '', role: 'RECEPCIONISTA' }); }} className={`mb-6 grid gap-4 md:grid-cols-4 ${cartao}`}>
         <Rotulo t="Usuário (3 a 60 caracteres)"><input required minLength={3} value={f.username} onChange={set('username')} className={campo} /></Rotulo>
         <Rotulo t="Senha (mínimo 8)"><input required type="password" minLength={8} value={f.password} onChange={set('password')} className={campo} /></Rotulo>
         <Rotulo t="Perfil"><select value={f.role} onChange={set('role')} className={campo}><option value="RECEPCIONISTA">Recepcionista</option><option value="TOTEM">Totem (autoatendimento)</option><option value="ADMIN">Administrador</option></select></Rotulo>
@@ -243,8 +233,11 @@ export function Usuarios() {
         <div className="md:col-span-4"><Erro m={erro} /></div>
       </form>
       <Tabela cols={['Usuário', 'Perfil', 'Situação', 'Criado em', '']} vazio="Nenhum usuário."
-        linhas={lista.map((u) => [u.username, ({ ADMIN: 'Administrador', TOTEM: 'Totem' }[u.role] ?? 'Recepcionista'), u.active ? 'Ativo' : 'Desativado', new Date(u.createdAt).toLocaleString('pt-BR'),
-          u.active && <Botao key="x" cor="claro" disabled={ocupado} onClick={() => confirm(`Desativar ${u.username}?`) && rodar(() => api(`/users/${u.id}`, { method: 'DELETE' }))}>Desativar</Botao>])} />
+        linhas={lista.map((u) => {
+          const [nomePerfil, tom] = PERFIL[u.role] ?? ['Recepcionista', 'cinza'];
+          return [<span key="n" className="font-medium text-ardosia-escuro">{u.username}</span>, <Selo key="p" tom={tom}>{nomePerfil}</Selo>, <Selo key="s" tom={u.active ? 'verde' : 'cinza'}>{u.active ? 'Ativo' : 'Desativado'}</Selo>, new Date(u.createdAt).toLocaleString('pt-BR'),
+            u.active && <Botao key="x" cor="perigo" disabled={ocupado} onClick={() => confirm(`Desativar ${u.username}?`) && rodar(() => api(`/users/${u.id}`, { method: 'DELETE' }))}>Desativar</Botao>];
+        })} />
     </>
   );
 }
@@ -257,15 +250,15 @@ export function Auditoria() {
   useEffect(() => { rodar(async () => {}); }, []);
   return (
     <>
-      <Titulo t="Auditoria e privacidade" sub="Quem leu ou alterou dados pessoais, e quando (últimos 100 registros)." />
+      <Titulo icone={I.Escudo} t="Auditoria e privacidade" sub="Quem leu ou alterou dados pessoais, e quando (últimos 100 registros)." />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Botao cor="claro" disabled={ocupado} onClick={() => rodar(async () => {})}>Atualizar</Botao>
+        <Botao cor="claro" disabled={ocupado} onClick={() => rodar(async () => {})}><I.Atualizar className="h-4 w-4" />Atualizar</Botao>
         <Botao cor="claro" disabled={ocupado} onClick={async () => { if (confirm('Anonimizar os hóspedes com prazo de retenção vencido?')) { const r = await rodar(async () => { const x = await api('/privacy/retention/run', { method: 'POST' }); setAviso(`${x.anonymizedGuests} hóspede(s) anonimizado(s). Prazo de retenção: ${x.retentionDays} dias.`); }); if (!r) setAviso(''); } }}>Rodar retenção de dados</Botao>
-        {aviso && <span className="text-sm font-medium text-emerald-900">{aviso}</span>}
+        {aviso && <span className="text-sm font-medium text-emerald-800">{aviso}</span>}
       </div>
       <Erro m={erro} />
       <Tabela cols={['Quando', 'Usuário', 'Ação', 'Recurso', 'Identificador']} vazio="Nenhum registro."
-        linhas={lista.map((a) => [new Date(a.occurredAt).toLocaleString('pt-BR'), a.username, a.action, a.resourceType, String(a.resourceId ?? '').slice(0, 8)])} />
+        linhas={lista.map((a) => [new Date(a.occurredAt).toLocaleString('pt-BR'), <span key="u" className="font-medium text-ardosia-escuro">{a.username}</span>, <code key="a" className="rounded bg-ardosia-claro px-1.5 py-0.5 text-xs text-ardosia">{a.action}</code>, a.resourceType, <span key="i" className="font-mono text-xs text-ardosia/70">{String(a.resourceId ?? '').slice(0, 8)}</span>])} />
     </>
   );
 }
