@@ -1,16 +1,36 @@
 <#
-  Sobe tudo para teste local: API, OCR, facial, painel e totem, cada um na sua janela.
+  Sobe tudo para a demonstracao: API, OCR, facial, PMS simulado, painel, totem e (se a pasta existir) o site.
+  Normalmente voce nem precisa abrir este arquivo: de dois cliques em iniciar.bat.
+
   Uso (na pasta do repositorio):
-      .\iniciar-tudo.ps1               # sobe tudo
-      .\iniciar-tudo.ps1 -SemServicos  # so API e painel (testa login e telas)
+      .\iniciar-tudo.ps1                  # sobe tudo e abre o painel e o totem no navegador
+      .\iniciar-tudo.ps1 -Celular         # o totem fica acessivel para o celular (mesma rede Wi-Fi)
+      .\iniciar-tudo.ps1 -FalhasPms 2     # o PMS simulado falha 2 vezes antes de aceitar (mostra as tentativas)
+      .\iniciar-tudo.ps1 -SemServicos     # so API e painel
+      .\iniciar-tudo.ps1 -SemNavegador    # nao abre o navegador sozinho
+  Servico que ja estiver rodando nao e aberto de novo. Para parar tudo: parar.bat.
+  Sem usuario para entrar no painel (primeiro acesso, senha esquecida)? De dois cliques em criar-usuario.bat.
   Na primeira vez cria o arquivo .env (ignorado pelo git) com chaves aleatorias.
-  Para parar: feche as janelas abertas.
 #>
-param([switch]$SemServicos)
+param(
+    [switch]$SemServicos,
+    [switch]$Celular,
+    [switch]$SemNavegador,
+    [int]$FalhasPms = 0
+)
 
 $ErrorActionPreference = 'Stop'
 $raiz = $PSScriptRoot
 $envFile = Join-Path $raiz '.env'
+
+# 0) Estes arquivos precisam estar na pasta do projeto (a que tem o pom.xml e o .env.example), nao na pasta Downloads.
+if (-not (Test-Path (Join-Path $raiz 'pom.xml')) -or -not (Test-Path (Join-Path $raiz '.env.example'))) {
+    Write-Host 'Estes arquivos precisam ficar DENTRO da pasta do projeto (a pasta que tem o pom.xml, o .env.example e as pastas painel-fast-checkin e totem-fast-checkin).' -ForegroundColor Red
+    Write-Host "Pasta atual: $raiz"
+    Write-Host 'Copie todos os arquivos do zip (iniciar.bat, iniciar-tudo.ps1, parar.bat, criar-usuario.bat...) para a pasta do projeto e rode de novo.'
+    exit 1
+}
+$utf8 = New-Object Text.UTF8Encoding($false)
 
 function Novo-Base64([int]$bytes) {
     $b = New-Object byte[] $bytes
@@ -35,6 +55,8 @@ if (-not (Test-Path $envFile)) {
         ADMIN_PASSWORD               = Novo-Hex 8
         OCR_API_KEY                  = Novo-Hex 16
         FACIAL_API_KEY               = Novo-Hex 16
+        PMS_API_KEY                  = Novo-Hex 16
+        OCR_TIMEOUT_SECONDS          = '90'
     }
     $saida = foreach ($linha in Get-Content (Join-Path $raiz '.env.example')) {
         if ($linha -match '^([A-Z_]+)=') {
@@ -43,9 +65,22 @@ if (-not (Test-Path $envFile)) {
         }
         $linha
     }
-    [IO.File]::WriteAllLines($envFile, $saida, (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllLines($envFile, [string[]]@($saida), $utf8)
     Write-Host "Pronto. Login do painel: usuario admin, senha $($valores.ADMIN_PASSWORD) (tambem esta no .env)."
     Write-Host 'Atencao: nao apague nem troque a PERSONAL_DATA_ENCRYPTION_KEY depois, ou os dados ja gravados deixam de abrir.'
+}
+
+# 1b) .env antigo sem a chave do PMS (M20): gera uma, sem mexer no resto.
+if (-not (Select-String -Path $envFile -Pattern '^PMS_API_KEY=\S' -Quiet)) {
+    $nova = Novo-Hex 16
+    $achou = $false
+    $linhas = foreach ($l in Get-Content $envFile) {
+        if ($l -match '^PMS_API_KEY=') { $achou = $true; "PMS_API_KEY=$nova" } else { $l }
+    }
+    $linhas = @($linhas)
+    if (-not $achou) { $linhas += "PMS_API_KEY=$nova" }
+    [IO.File]::WriteAllLines($envFile, [string[]]$linhas, $utf8)
+    Write-Host 'Chave do PMS simulado criada no .env.'
 }
 
 # 2) Carrega o .env nesta sessao (as janelas novas herdam as variaveis).
@@ -59,45 +94,134 @@ foreach ($obrigatoria in 'DB_PASSWORD', 'PERSONAL_DATA_ENCRYPTION_KEY', 'JWT_SEC
         throw "A variavel $obrigatoria esta vazia no .env. Preencha e rode de novo."
     }
 }
+if ($FalhasPms -gt 0) { [Environment]::SetEnvironmentVariable('PMS_FALHAS_INICIAIS', "$FalhasPms", 'Process') }
+else { [Environment]::SetEnvironmentVariable('PMS_FALHAS_INICIAIS', $null, 'Process') }
 
-function Abrir-Janela([string]$titulo, [string]$pasta, [string]$comando) {
+function Porta-Em-Uso([int]$porta) {
+    [bool](Get-NetTCPConnection -LocalPort $porta -State Listen -ErrorAction SilentlyContinue)
+}
+
+# Abre uma janela para o servico, a menos que a porta dele ja esteja em uso.
+function Subir([string]$titulo, [int]$porta, [string]$pasta, [string]$comando) {
+    if (Porta-Em-Uso $porta) {
+        Write-Host "Ja estava rodando: $titulo (porta $porta)"
+        return
+    }
     $cmd = "`$Host.UI.RawUI.WindowTitle = '$titulo'; $comando"
-    Start-Process powershell -WorkingDirectory $pasta -ArgumentList '-NoExit', '-Command', $cmd | Out-Null
+    Start-Process powershell -WorkingDirectory $pasta -ArgumentList '-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', $cmd | Out-Null
     Write-Host "Aberta: $titulo"
 }
 
-# 3) API Java
-Abrir-Janela 'API Fast Check-in' $raiz 'mvn spring-boot:run'
+# Espera uma URL responder 200. Devolve $true ou $false.
+function Esperar([string]$url, [int]$segundos) {
+    $fim = (Get-Date).AddSeconds($segundos)
+    while ((Get-Date) -lt $fim) {
+        try {
+            if ((Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) { return $true }
+        } catch { }
+        Start-Sleep -Seconds 2
+    }
+    return $false
+}
 
-# 4) Servicos Python (precisam do .venv de cada pasta, criado como nos README)
+$esperas = @()   # nome, url, segundos
+
+# 3) API Java
+Subir 'API Fast Check-in' 8080 $raiz 'mvn spring-boot:run'
+$esperas += , @('API', 'http://localhost:8080/api/v1/health', 150)
+
+# 4) Servicos Python (precisam do .venv, criado como nos README das pastas)
 if (-not $SemServicos) {
     foreach ($s in @(@('OCR', 'ocr-servico', 8001), @('Facial', 'facial-servico', 8002))) {
         $pasta = Join-Path $raiz $s[1]
         $py = Join-Path $pasta '.venv\Scripts\python.exe'
         if (Test-Path $py) {
-            Abrir-Janela "Servico $($s[0])" $pasta ".\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port $($s[2])"
+            Subir "Servico $($s[0])" $s[2] $pasta ".\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port $($s[2])"
+            $esperas += , @($s[0], "http://127.0.0.1:$($s[2])/health", 240)
         } else {
             Write-Warning "Sem .venv em $($s[1]). Crie como no README da pasta; o servico $($s[0]) nao foi iniciado."
         }
+    }
+
+    # PMS simulado: so usa a biblioteca padrao, entao pode usar o Python do .venv do facial.
+    $pastaPms = Join-Path $raiz 'pms-simulado'
+    $pyPms = Join-Path $raiz 'facial-servico\.venv\Scripts\python.exe'
+    if (-not (Test-Path $pyPms)) { $pyPms = 'python' }
+    if (Test-Path $pastaPms) {
+        Subir 'PMS simulado' 8003 $pastaPms "& '$pyPms' app.py"
+        $esperas += , @('PMS', 'http://127.0.0.1:8003/health', 30)
     }
 }
 
 # 5) Painel (instala as dependencias na primeira vez)
 $painel = Join-Path $raiz 'painel-fast-checkin'
 if (Test-Path $painel) {
-    Abrir-Janela 'Painel' $painel 'if (-not (Test-Path node_modules)) { npm.cmd install }; npm.cmd run dev'
-    Write-Host 'Quando o painel estiver pronto, abra http://localhost:5173 (a API leva cerca de 30 s para subir).'
+    Subir 'Painel' 5173 $painel 'npm.cmd install; npm.cmd run dev'
+    $esperas += , @('Painel', 'http://localhost:5173', 180)
 } else {
     Write-Warning 'Pasta painel-fast-checkin nao encontrada.'
 }
 
 # 6) Totem do hospede (precisa do .env do totem com o usuario de perfil Totem)
 $totem = Join-Path $raiz 'totem-fast-checkin'
+$totemOk = $false
 if (Test-Path $totem) {
     if (Test-Path (Join-Path $totem '.env')) {
-        Abrir-Janela 'Totem' $totem 'if (-not (Test-Path node_modules)) { npm.cmd install }; npm.cmd run dev'
-        Write-Host 'Totem em http://localhost:5174 (permita a camera).'
+        $extra = ''
+        if ($Celular) { $extra = ' -- --host' }
+        Subir 'Totem' 5174 $totem "npm.cmd install; npm.cmd run dev$extra"
+        $esperas += , @('Totem', 'http://localhost:5174', 180)
+        $totemOk = $true
     } else {
         Write-Warning 'Totem nao iniciado: copie totem-fast-checkin\.env.example para .env e preencha o usuario Totem (crie-o no painel, em Usuarios).'
     }
+}
+
+# 6b) Site de apresentacao (opcional: so sobe se a pasta site-fast-checkin existir). O botao "Sou cliente" dele abre o painel.
+$site = Join-Path $raiz 'site-fast-checkin'
+$siteOk = $false
+if (Test-Path $site) {
+    Subir 'Site' 5175 $site 'npm.cmd install; npm.cmd run dev'
+    $esperas += , @('Site', 'http://localhost:5175', 180)
+    $siteOk = $true
+}
+
+# 7) Espera tudo ficar de pe e mostra um resumo.
+Write-Host ''
+Write-Host 'Aguardando os servicos ficarem prontos (a API e o OCR levam cerca de 30 a 60 s)...'
+$falhou = @()
+foreach ($e in $esperas) {
+    if (Esperar $e[1] $e[2]) { Write-Host ("  OK       {0}" -f $e[0]) -ForegroundColor Green }
+    else { Write-Host ("  NAO SUBIU {0} (veja a janela dele)" -f $e[0]) -ForegroundColor Red; $falhou += $e[0] }
+}
+# 7b) Confere se o login do .env funciona (se nao funcionar, o painel diz "usuario ou senha incorretos").
+if ($falhou -notcontains 'API') {
+    $uLogin = [Environment]::GetEnvironmentVariable('ADMIN_USERNAME', 'Process')
+    $sLogin = [Environment]::GetEnvironmentVariable('ADMIN_PASSWORD', 'Process')
+    try {
+        $corpo = @{ username = $uLogin; password = $sLogin } | ConvertTo-Json
+        Invoke-RestMethod -Method Post -Uri 'http://localhost:8080/api/v1/auth/login' -ContentType 'application/json' -Body $corpo -TimeoutSec 15 | Out-Null
+        Write-Host ("  OK       Login do painel ({0})" -f $uLogin) -ForegroundColor Green
+    } catch {
+        Write-Host ("  AVISO    O usuario '{0}' do .env nao conseguiu entrar (ele pode ja existir com outra senha, ou o banco esta sem usuarios). De dois cliques em criar-usuario.bat para criar ou redefinir." -f $uLogin) -ForegroundColor Yellow
+    }
+}
+Write-Host ''
+if ($falhou.Count -eq 0) {
+    Write-Host 'Tudo pronto.' -ForegroundColor Green
+} else {
+    Write-Host ('Atencao: ' + ($falhou -join ', ') + ' nao respondeu. Corrija pela janela dele e rode de novo (o que ja esta no ar nao abre duas vezes).') -ForegroundColor Yellow
+}
+Write-Host "Painel: http://localhost:5173   (login: $([Environment]::GetEnvironmentVariable('ADMIN_USERNAME','Process')) / senha no .env)"
+if ($siteOk) { Write-Host 'Site:   http://localhost:5175   (o botao Sou cliente abre o painel)' }
+if ($totemOk) {
+    Write-Host 'Totem:  http://localhost:5174'
+    if ($Celular) { Write-Host 'Celular: abra o endereco "Network" que aparece na janela Totem (celular e computador na mesma rede).' }
+}
+Write-Host 'Dica: a primeira leitura de documento e a primeira comparacao facial sao lentas (carregam o modelo). Faca uma antes de gravar.'
+
+if (-not $SemNavegador -and $falhou.Count -eq 0) {
+    Start-Process 'http://localhost:5173'
+    if ($totemOk -and -not $Celular) { Start-Process 'http://localhost:5174' }
+    if ($siteOk) { Start-Process 'http://localhost:5175' }
 }

@@ -2,5 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-body { @apply bg-marmore font-sans text-tinta antialiased select-none; }
+html, body, #root { height: 100%; }
+/* Em tela grande (totem em pé, monitor) tudo cresce junto: 16 px até ~768 px de lado menor, até 26 px em telas enormes. */
+html { font-size: clamp(16px, calc(1.45vmin + 4.9px), 26px); }
+body { @apply bg-papel font-sans text-tinta antialiased select-none; overscroll-behavior: none; }
 input, select { @apply select-text; }
+
+/* Linhas onduladas bem discretas (as mesmas do site), nas áreas vinho. */
+.padrao-topo {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='240' viewBox='0 0 400 240' fill='none' stroke='white' stroke-opacity='0.05' stroke-width='1.2'%3E%3Cpath d='M0 20Q50 -10 100 20T200 20T300 20T400 20'/%3E%3Cpath d='M0 62Q50 28 100 62T200 62T300 62T400 62'/%3E%3Cpath d='M0 108Q50 82 100 108T200 108T300 108T400 108'/%3E%3Cpath d='M0 150Q50 114 100 150T200 150T300 150T400 150'/%3E%3Cpath d='M0 196Q50 172 100 196T200 196T300 196T400 196'/%3E%3C/svg%3E");
+  background-size: 400px 240px;
+}
+
+/* A tela nova aparece suavemente. */
+@keyframes tela-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.tela-entra { animation: tela-entra 0.35s ease-out; }
+/* A foto do início chega um pouco ampliada e assenta devagar. */
+@keyframes zoom-suave { from { transform: scale(1.08); } to { transform: scale(1); } }
+.hero-zoom { animation: zoom-suave 2s ease-out both; }
+/* Linha de leitura que desce e sobe sobre o documento. */
+@keyframes varrer { from { top: 4%; } to { top: 94%; } }
+.varredura { animation: varrer 2.2s ease-in-out infinite alternate; }
+/* Botão principal da tela inicial respira devagar para chamar a atenção. */
+@keyframes respira { 0%, 100% { box-shadow: 0 0 0 0 rgba(224, 169, 58, 0.55); } 50% { box-shadow: 0 0 0 18px rgba(224, 169, 58, 0); } }
+.respira { animation: respira 2.4s ease-out infinite; }
+/* Barra de "lendo seus dados": um trecho dourado corre de lado a lado. */
+@keyframes corre { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
+.corre { animation: corre 1.6s ease-in-out infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.gira { animation: gira 1.4s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tela-entra, .hero-zoom, .varredura, .respira, .corre, .gira { animation: none; }
+}

@@ -7,6 +7,7 @@ import br.com.fastcheckin.domain.ocr.OcrException;
 import br.com.fastcheckin.domain.pms.PmsException;
 import br.com.fastcheckin.security.InvalidCredentialsException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -17,6 +18,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Converte exceções em respostas JSON padronizadas, sem expor detalhes internos
@@ -26,6 +28,11 @@ import java.util.List;
 public class ApiExceptionHandler {
 
     public record ApiError(int status, String error, String message, List<String> details) {
+    }
+
+    /** Erro de documento lido pela metade: leva os campos lidos ({@code partial}) para o totem pré-preencher. */
+    public record ApiErrorWithPartial(
+            int status, String error, String message, List<String> details, Map<String, String> partial) {
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -39,11 +46,20 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(OcrException.class)
-    public ResponseEntity<ApiError> handleOcr(OcrException exception) {
+    public ResponseEntity<Object> handleOcr(OcrException exception) {
         List<String> details = new ArrayList<>();
         details.add("codigo: " + exception.getCode());
         details.addAll(exception.getDetails());
-        return build(HttpStatus.valueOf(exception.getStatus()), exception.getMessage(), details);
+        HttpStatus status = HttpStatus.valueOf(exception.getStatus());
+        if (exception.getPartialData().isEmpty()) {
+            return ResponseEntity.status(status)
+                    .body(new ApiError(status.value(), status.getReasonPhrase(), exception.getMessage(), details));
+        }
+        // Dados pessoais lidos do documento: só para quem enviou, sem cache.
+        return ResponseEntity.status(status)
+                .cacheControl(CacheControl.noStore())
+                .body(new ApiErrorWithPartial(status.value(), status.getReasonPhrase(), exception.getMessage(),
+                        details, exception.getPartialData()));
     }
 
     @ExceptionHandler(FacialException.class)

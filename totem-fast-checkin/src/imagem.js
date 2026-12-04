@@ -44,3 +44,28 @@ export function idade(iso, hoje = new Date()) {
   if (hoje.getMonth() + 1 < Number(m[2]) || (hoje.getMonth() + 1 === Number(m[2]) && hoje.getDate() < Number(m[3]))) n--;
   return n >= 0 && n < 130 ? n : null;
 }
+
+// CPF com os dois dígitos verificadores conferidos (só para avisar o hóspede; quem decide é a API).
+export function cpfValido(t) {
+  const d = soDigitos(t);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const dv = (n) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+}
+
+// Digitação da data de nascimento: "01021990" vira "01/02/1990" enquanto a pessoa digita.
+export function mascaraData(t) {
+  const d = soDigitos(t).slice(0, 8);
+  return d.replace(/^(\d{2})(\d)/, '$1/$2').replace(/^(\d{2})\/(\d{2})(\d)/, '$1/$2/$3');
+}
+
+// "dd/mm/aaaa" -> "aaaa-mm-dd", ou '' se não for uma data de verdade (31/02, futuro, antes de 1900).
+export function dataParaIso(texto, hoje = new Date()) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto ?? '');
+  if (!m) return '';
+  const [d, mes, a] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const x = new Date(a, mes - 1, d);
+  if (x.getFullYear() !== a || x.getMonth() !== mes - 1 || x.getDate() !== d) return '';
+  if (a < 1900 || x > hoje) return '';
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}

@@ -6,9 +6,13 @@
     "dev": "vite --port 5174",
     "build": "vite build",
     "teste:qualidade": "node teste-qualidade.mjs",
-    "teste:camera": "node teste-camera.mjs"
+    "teste:camera": "node teste-camera.mjs",
+    "teste:imagem": "node teste-imagem.mjs"
   },
   "dependencies": {
+    "@fontsource/archivo": "^5.1.0",
+    "@fontsource/roboto": "^5.1.0",
+    "@fontsource/syne": "^5.1.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
