@@ -53,6 +53,12 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["status"], "UP")
 
+    def test_health_informa_o_aquecimento_do_motor(self):
+        with mock.patch.object(leitura, "_estado_do_aquecimento", "em_andamento"):
+            self.assertEqual(self.cliente.get("/health").json()["aquecimento"], "em_andamento")
+        with mock.patch.object(leitura, "_estado_do_aquecimento", "pronto"):
+            self.assertEqual(self.cliente.get("/health").json()["aquecimento"], "pronto")
+
     def test_devolve_o_resultado_sem_cache(self):
         with mock.patch.object(leitura, "processar", return_value=RESULTADO) as processar:
             r = self.cliente.post("/ocr?motor=tesseract", content=b"bytes-da-imagem", headers=PNG)
@@ -83,13 +89,24 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(r.status_code, 422)
         self.assertEqual(r.json(), {"codigo": "TEXTO_NAO_ENCONTRADO", "mensagem": "Fotografe o documento inteiro."})
 
-    def test_responde_429_quando_esta_ocupado(self):
+    def test_responde_429_quando_a_espera_na_fila_acaba(self):
         cheio = threading.BoundedSemaphore(1)
         cheio.acquire()
-        with mock.patch.object(servico, "_vagas", cheio):
+        with mock.patch.object(servico, "_vagas", cheio), mock.patch.object(servico, "ESPERA_SEGUNDOS", 0.2):
             r = self.cliente.post("/ocr", content=b"x", headers=PNG)
         self.assertEqual(r.status_code, 429)
         self.assertEqual(r.json()["codigo"], "SERVICO_OCUPADO")
+
+    def test_espera_a_vez_em_vez_de_recusar_na_hora(self):
+        # Uma leitura anterior ainda está rodando (ou o motor carregando): esta espera e depois é atendida.
+        ocupada = threading.BoundedSemaphore(1)
+        ocupada.acquire()
+        threading.Timer(0.3, ocupada.release).start()
+        with mock.patch.object(servico, "_vagas", ocupada), mock.patch.object(servico, "ESPERA_SEGUNDOS", 5), \
+                mock.patch.object(leitura, "processar", return_value=RESULTADO):
+            r = self.cliente.post("/ocr", content=b"x", headers=PNG)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), RESULTADO)
 
     def test_libera_a_vaga_depois_de_um_erro(self):
         erro = leitura.ErroDeLeitura(422, "IMAGEM_ILEGIVEL", "x")

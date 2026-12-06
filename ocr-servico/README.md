@@ -21,6 +21,8 @@ $env:OCR_API_KEY = "uma-chave-sua"          # opcional em localhost, recomendada
 .\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8001
 ```
 
+Ao ligar, o serviço carrega o EasyOCR **em segundo plano** e faz uma leitura de mentira (aquecimento): carregar os modelos leva dezenas de segundos e, sem isso, quem pagava era a primeira leitura do dia. `GET /health` mostra o andamento em `aquecimento` (`em_andamento`, `pronto` ou `falhou`); uma leitura que chegar nesse meio tempo espera o carregamento acabar.
+
 Testar com uma imagem fictícia (gere com `python ..\ocr-prototipo\gerar_documentos_ficticios.py`):
 
 ```powershell
@@ -62,10 +64,10 @@ Erros, sempre `{"codigo", "mensagem"}`:
 | 415 | `FORMATO_NAO_SUPORTADO` | `Content-Type` que não é imagem, ou arquivo que não é JPEG/PNG/WEBP/BMP |
 | 422 | `IMAGEM_VAZIA`, `IMAGEM_ILEGIVEL` | corpo vazio, ou imagem corrompida |
 | 422 | `TEXTO_NAO_ENCONTRADO` | o OCR não leu texto: pede para fotografar o documento inteiro, reto e com boa luz |
-| 429 | `SERVICO_OCUPADO` | já há processamentos simultâneos demais |
+| 429 | `SERVICO_OCUPADO` | a leitura esperou `OCR_ESPERA_SEGUNDOS` na fila e nenhuma vaga abriu |
 | 503 | `MOTOR_INDISPONIVEL` | o motor pedido não está instalado |
 
-`GET /health` devolve `{"status": "UP", "motor": "..."}` e não exige chave.
+`GET /health` devolve `{"status": "UP", "motor": "...", "aquecimento": "pronto"}` e não exige chave.
 
 ## Configuração (variáveis de ambiente)
 
@@ -74,15 +76,22 @@ Erros, sempre `{"codigo", "mensagem"}`:
 | `OCR_API_KEY` | vazio | chave do cabeçalho `X-Api-Key`; vazia = sem autenticação (use só em localhost) |
 | `OCR_MAX_BYTES` | 8388608 | tamanho máximo do corpo |
 | `OCR_MAX_PIXELS` | 40000000 | área máxima da imagem |
-| `OCR_MAX_CONCURRENT` | 2 | leituras simultâneas |
+| `OCR_MAX_CONCURRENT` | 2 | leituras simultâneas (num computador só com CPU, duas leituras ao mesmo tempo disputam os mesmos núcleos: se ficar lento com 2, teste 1) |
+| `OCR_ESPERA_SEGUNDOS` | 45 | quanto uma leitura espera na fila antes de receber 429; deve ser menor que o `OCR_TIMEOUT_SECONDS` da API |
+| `OCR_AQUECER` | 1 | `0` desliga o aquecimento ao ligar o serviço |
+| `OCR_CANVAS_SIZE` | vazio (padrão do EasyOCR, 2560) | tamanho máximo, em pixels, da imagem usada na **detecção** de texto, que é mais de 80% do tempo da leitura numa CPU comum. Num Ryzen 5 de notebook, a imagem do totem levou ~31 s no padrão, ~18 s com `1600` e ~13 s com `1280`. Imagem reduzida pode perder texto miúdo: valide com `medir_tempo.py --canvas` e com um documento de verdade antes de usar |
 | `OCR_DOCS` | vazio | `1` liga `/docs` (desligado por padrão) |
 | `OCR_NUCLEO_DIR` | `../ocr-prototipo` | onde estão `ocr_motor.py` e `extrator.py` |
 | `TESSERACT_CMD`, `OCR_LANG` | | caminho do Tesseract e idioma (padrão `por`) |
 
+## Onde o tempo vai
+
+Cada leitura escreve no log uma linha só com números: `ocr etapas preparo_ms=... leitura_ms=... extracao_ms=... largura=... altura=...` (preparo da imagem, EasyOCR, extração dos campos e tamanho da imagem recebida), e `ocr esperou a vez ms=...` quando ficou na fila por 1 s ou mais. Para medir neste computador, separando carga do modelo, preparo, detecção e reconhecimento de texto, e testando variantes mais leves, rode `medir-desempenho.bat` na raiz (ou `python ..\ocr-prototipo\medir_tempo.py` com o `.venv` desta pasta). Para decidir se vale reduzir a detecção, rode `medir-desempenho.bat -Canvas -Frente C:\caminho\frente.jpg -Verso C:\caminho\verso.jpg` com fotos de um documento seu: ele compara o padrão com `OCR_CANVAS_SIZE=1600` e `1280` e recomenda um valor só se todos os campos continuarem iguais.
+
 ## Privacidade
 
 - A imagem é lida do corpo da requisição direto para a memória: **nada é gravado em disco**.
-- O log registra só o resultado da operação (motor, tipo, se precisa de revisão, tamanho em bytes e tempo). Nunca nome, CPF, número, texto lido ou a imagem. Em erro inesperado, só o tipo da exceção.
+- O log registra só o resultado da operação (motor, tipo, se precisa de revisão, tamanho em bytes e tempo, e o tempo de cada etapa). Nunca nome, CPF, número, texto lido ou a imagem. Em erro inesperado, só o tipo da exceção.
 - As respostas levam `Cache-Control: no-store`.
 - Os dados do documento só voltam para quem chamou o serviço, que deve ser a API Java (M15), não o navegador do hóspede.
 - Use **só documentos fictícios** nos testes.
