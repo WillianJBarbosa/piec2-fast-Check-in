@@ -115,9 +115,9 @@ Todos usam JSON e o prefixo `/api/v1`. Cada recurso tem `POST`, `GET` (lista), `
 | Recurso | Rota | Corpo para criar |
 | --- | --- | --- |
 | Hotel | `/hotels` | `{"name": "Hotel de Teste"}` |
-| Hóspede | `/guests` | `{"fullName", "cpf" (11 dígitos), "dateOfBirth", "documentType" (RG ou CNH), "documentNumber", "consentAccepted": true}` (o consentimento é obrigatório só no cadastro) |
+| Hóspede | `/guests` | `{"fullName", "cpf" (11 dígitos), "dateOfBirth", "documentType" (RG ou CNH), "documentNumber", "consentAccepted": true}` (o consentimento é obrigatório só no cadastro); opcional: `"profile": {...}` com os dados extras da FNRH (veja **Ficha FNRH completa**) |
 | Estadia | `/stays` (filtro `?hotelId=`) | `{"hotelId", "arrivalDate", "departureDate"}` |
-| FNRH | `/fnrh-registrations` | `{"stayId", "guestId"}`; `PUT` altera só o `status` (`PENDING` ou `CONFIRMED`); `POST /{id}/confirm` confirma depois da conferência; `POST /from-document` cria a partir da foto (veja abaixo) |
+| FNRH | `/fnrh-registrations` | `{"stayId", "guestId"}` (opcional: `"details": {...}`, veja **Ficha FNRH completa**); `PUT` altera só o `status` (`PENDING` ou `CONFIRMED`); `POST /{id}/confirm` confirma depois da conferência; `POST /from-document` cria a partir da foto (veja abaixo); `PUT /{id}/details` completa o apartamento; `GET /{id}/ficha` devolve a ficha completa para imprimir |
 
 Respostas de erro seguem `{"status", "error", "message", "details"}`: **400** dados inválidos, **404** não encontrado, **409** duplicado ou em uso (por exemplo, apagar um hotel que tem estadias), **422** falta consentimento do hóspede.
 
@@ -170,6 +170,77 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/users -Headers 
 ```
 
 `DELETE /api/v1/users/{id}` desativa o usuário (ele deixa de conseguir entrar). O token vale 60 minutos (`JWT_TTL_MINUTES`). Guarde o `JWT_SECRET` com o mesmo cuidado da chave de criptografia: se ele mudar, os tokens antigos deixam de valer.
+
+### Cadastro pelo site (M21)
+
+O site (`site-fast-checkin`) tem o fluxo **Criar conta → Plano → Pagamento → Entrar no painel**. A conta só é criada na API quando o pagamento (simulado) termina, por um endpoint **aberto** (sem token):
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/auth/signup -ContentType "application/json" `
+  -Body '{"fullName":"Maria da Silva","email":"maria@exemplo.com","username":"maria.silva","password":"senha-segura-1","plan":"mensal","acceptedTerms":true}'
+```
+
+- Resposta **201** com `{"username","role","plan"}` (nunca a senha nem o hash). **409** se o usuário ou o e-mail já existe, **400** se algum dado é inválido (plano diferente de `mensal`, `semestral` ou `anual`, senha com menos de 8 caracteres, aceite ausente) e **403** se o cadastro está desligado.
+- **O perfil nunca vem do pedido.** É sempre o configurado em `SIGNUP_ROLE`: `RECEPCIONISTA` por padrão (opera hóspedes, estadias e fichas; não gerencia usuários nem vê a auditoria). `ADMIN` só se você configurar, e então qualquer pessoa que se cadastrar vira administradora. `SIGNUP_ENABLED=false` desliga o cadastro público.
+- **Nenhum dado de cartão chega à API:** o formulário de cartão só valida e guarda na memória do navegador; a API recebe apenas o plano. O pagamento é simulado: nada é cobrado, e uma cobrança real exigiria um gateway com confirmação do servidor.
+- Atenção: o sistema ainda não separa os dados por hotel. Quem se cadastra entra no painel e enxerga os hóspedes e fichas cadastrados. Para uso com dados reais, é preciso separar por hotel ou aprovar cada conta antes de ativar.
+- O cadastro grava nome, e-mail e plano na tabela `app_users` (migração V10); os usuários criados pelo painel ou pelo `scripts\criar-usuario.bat` ficam com esses campos vazios.
+
+## Ficha FNRH completa (M22)
+
+A ficha que o totem cria ao ler o documento só tem os **dados básicos** (nome, CPF, nascimento, tipo e número do documento: 5 campos). A FNRH de verdade pede bem mais. Conferido no manual de integração do MTur ([Web Service de Integração FNRH, v2.4](https://hospedagem.turismo.gov.br/pdf/MTUR_WS_Integracao_FNRH_24.pdf)): a inserção de uma ficha tem cerca de **37 campos**, dos quais só nome, nascimento, sexo, nº de hóspedes e nº da unidade habitacional são sempre obrigatórios; o resto é obrigatório conforme o caso (por exemplo, país, estado e cidade de residência, de procedência e de destino) ou opcional. O [manual do operador do SNRHos](https://hospedagem.turismo.gov.br/pdf/SNRHos_Online_Manual_Operador.pdf) descreve a mesma ficha na tela. A FNRH Digital substituiu o cadastro em papel ([Agência Gov](https://agenciagov.ebc.com.br/noticias/202511/brasil-adota-ficha-nacional-de-registro-de-hospedes-digital-e-aposenta-cadastro-em-papel)) e é obrigatória desde 20/04/2026 ([Panrotas](https://www.panrotas.com.br/hotelaria/mercado/2026/04/ficha-nacional-de-registro-de-hospedes-fnrh-passa-a-ser-obrigatoria-no-brasil_227816.html)).
+
+| Campo da FNRH oficial (MTur) | Exigência no MTur | Neste projeto |
+| --- | --- | --- |
+| Nome completo, data de nascimento | obrigatório | já existia (dados básicos) |
+| CPF; tipo, número do documento | conforme o caso | já existia; só RG ou CNH (o MTur aceita também certidão de nascimento, passaporte e CIE) |
+| Sexo (`M` ou `F`) | obrigatório | **novo:** `profile.sex`, com uma terceira opção, `O` (**Outro**), que é deste projeto: o MTur só aceita `M` e `F` |
+| Órgão expedidor do documento | conforme o caso | **novo:** `profile.documentIssuer` |
+| Nacionalidade | conforme o caso | **novo:** `profile.nationality` (texto livre) |
+| E-mail, telefone | opcional | **novo:** `profile.email`, `profile.phone` (telefone num campo só, não separado em DDI, DDD e número) |
+| Profissão | opcional | **retirada** (por decisão do projeto) |
+| Residência (país, UF, cidade) | conforme o caso | **só o CEP:** `profile.postalCode`, 8 dígitos (aceita `13000-000` ou `13000000`, guarda sem o traço). Não tem país, UF nem cidade de residência |
+| Última procedência e próximo destino (país, UF, cidade) | conforme o caso | **novo:** `profile.origin`, `profile.destination`, em texto livre, sem os códigos IBGE nem a tabela de países do Banco Central |
+| Motivo da viagem, meio de transporte | conforme o caso | **retirados** (por decisão do projeto) |
+| Nº de hóspedes na unidade | obrigatório | **retirado** (por decisão do projeto) |
+| Nº da unidade habitacional (UH) | obrigatório | **novo, como Apartamento:** `details.unitNumber` (até 20 caracteres) |
+| Previsão de entrada e de saída, com hora | opcional | só a data da estadia, sem hora |
+| Observações | opcional | não tem |
+| Check-in e check-out efetivos; chave de acesso do meio de hospedagem | integração | não tem (o PMS simulado usa a própria chave, `PMS_API_KEY`) |
+
+**Como ficou.** Tudo o que é novo é **opcional**, para o check-in do totem continuar funcionando só com os dados básicos; a recepção completa depois, no painel.
+
+- **Dados da pessoa** (`profile`): ficam **cifrados** junto com os demais dados pessoais do hóspede (o mesmo JSON cifrado, sem coluna aberta no banco). Cada leitura é auditada. As respostas da API continuam mascaradas: CPF, documento, e-mail, telefone e CEP (`*****-000`) saem parciais; o perfil completo só vem de `GET /guests/{id}/profile`. Hóspedes cadastrados antes disso continuam valendo (perfil vazio). Perfis salvos numa versão anterior (com profissão e residência por cidade) continuam legíveis: esses dois campos são ignorados e somem na próxima vez que o perfil for salvo.
+- **Dados da hospedagem** (`details`): só o apartamento, numa coluna da própria FNRH (`unit_number`). A migração **V11** criou também motivo, transporte e nº de hóspedes; a **V12** os removeu e manteve o apartamento (testada num PostgreSQL com fichas já existentes: o apartamento é preservado). Não identifica a pessoa.
+
+| Rota | O que faz |
+| --- | --- |
+| `POST /guests` | aceita `"profile": {...}` opcional junto com os dados básicos |
+| `GET /guests/{id}/profile` | perfil completo, sem máscara, com `Cache-Control: no-store` e leitura auditada |
+| `PUT /guests/{id}/profile` | **substitui** o perfil inteiro (`{}` apaga) |
+| `POST /fnrh-registrations` | aceita `"details": {...}` opcional |
+| `PUT /fnrh-registrations/{id}/details` | **substitui** o apartamento (`{}` apaga); **409 `FNRH_JA_ENVIADA`** se a ficha já foi ao PMS |
+| `GET /fnrh-registrations/{id}/ficha` | a ficha inteira para **imprimir**: hotel, estadia, apartamento, situação e os dados pessoais **sem máscara** (CPF, documento, e-mail, telefone, CEP). `Cache-Control: no-store`; a leitura fica na auditoria da FNRH e do hóspede |
+
+As rotas de perfil, de detalhes e da ficha são só para ADMIN e RECEPCIONISTA (o TOTEM recebe 403). Valores aceitos: `sex` = `M`, `F` ou `O`; `postalCode` = 8 dígitos, com ou sem o traço (outra coisa dá **400**; vazio é o mesmo que não informar). Exemplo (dados inventados):
+
+```json
+{"profile": {"sex": "O", "nationality": "Brasileira", "email": "maria@example.com",
+  "phone": "(11) 90000-1234", "documentIssuer": "SSP-SP", "postalCode": "13000-000",
+  "origin": {"country": "Brasil", "state": "RJ", "city": "Niteroi"},
+  "destination": {"country": "Brasil", "state": "MG", "city": "Belo Horizonte"}},
+ "details": {"unitNumber": "101"}}
+```
+
+**Toda ficha fica salva.** Cada check-in feito no totem (`POST /fnrh-registrations/from-document`) já cria o hóspede e a ficha no banco, na mesma transação, com situação `PENDING`; a recepção só completa, confere e confirma. Não existe passo de "salvar" a mais: quem fez check-in tem a ficha em **Fichas FNRH**, e dali ela pode ser impressa a qualquer momento.
+
+**Ficha para imprimir.** Cada linha da tela **Fichas FNRH** tem o botão **Imprimir ficha** (e o aviso que aparece ao criar ou completar uma ficha também oferece). Ele abre uma folha **A4** com: hotel, chegada, saída e apartamento; nome, CPF, nascimento, sexo (três caixas: Feminino, Masculino, Outro), nacionalidade, documento (tipo, número e órgão expedidor), e-mail, telefone e CEP; procedência e destino; local e data; linhas de assinatura do hóspede e da recepção. Campo sem dado sai como **linha em branco** para completar à mão (uma ficha recém-chegada do totem imprime assim). O botão **Imprimir** usa a impressão do navegador, então serve para a impressora ou para **Salvar como PDF**; ao imprimir só a folha sai (sem o painel). A folha mostra o CPF e o documento **completos**, por isso quem abre a ficha fica registrado na auditoria. Ela é um documento deste projeto, **não** a FNRH oficial do MTur (o rodapé diz isso).
+
+**No painel** (Fichas FNRH): o botão **Nova ficha completa (FNRH)** abre o formulário com todos esses campos (cadastra estadia, hóspede com consentimento e ficha de uma vez; a residência é o campo **CEP** e a hospedagem é o **Apartamento**) e tem o botão **Preencher com dados fictícios**, que inventa uma ficha inteira para demonstrar. Nas fichas que já existem, **Completar dados** junta o que falta, e a coluna **Dados FNRH** mostra "Completa" ou "Faltam N" (com o nome do que falta: sexo, nacionalidade, CEP, procedência, destino ou apartamento); a aba **Dados incompletos** filtra essas fichas. A conferência é um aviso, não bloqueia nada. Os dados fictícios usam CPF gerado pelo cálculo dos dígitos verificadores (**pode coincidir por acaso com o de uma pessoa real**: use só em demonstração e teste), e-mail em `@example.com` e documento `FICT-` mais seis dígitos.
+
+**Envio ao PMS.** Quando preenchidos, os campos novos vão ao PMS junto com os de antes (veja **Envio ao PMS (M20)** e o README do `pms-simulado`); quando vazios, o envio fica idêntico ao de antes.
+
+**Limitações.** Não cobre estrangeiros (passaporte, CIE, país pela tabela do Banco Central) nem menores de idade; a residência é só o CEP (sem endereço completo nem cidade e UF de residência, que o MTur pede), e procedência e destino são texto livre, sem código IBGE; o sexo "Outro" (`O`) não existe na FNRH oficial, que só tem `M` e `F`: numa integração real com o MTur seria preciso decidir o que enviar nesse caso; motivo da viagem, meio de transporte e nº de hóspedes foram retirados, embora a ficha oficial os peça; não há previsão de entrada e saída com hora, observações nem lista de acompanhantes; a folha impressa é gerada pelo navegador (não há PDF gerado no servidor) e tem layout próprio, não o da FNRH oficial; procedência e destino ficam no cadastro do **hóspede** (cifrados), não em cada estadia, então uma segunda estadia da mesma pessoa mostra os valores da anterior até alguém trocar; os dados básicos (nome, CPF, documento) não são editados em "Completar dados" porque a API devolve CPF e documento mascarados; depois que a ficha vai ao PMS, os detalhes não mudam mais. Uma ficha de verdade também precisa passar pela API do MTur (chave de acesso do meio de hospedagem), que este projeto não chama.
 
 ## Privacidade (LGPD): consentimento, auditoria e retenção
 
@@ -301,7 +372,8 @@ Depois que o recepcionista confirma a FNRH (`POST /api/v1/fnrh-registrations/{id
 - **Idempotência.** O envio leva o cabeçalho `Idempotency-Key: fnrh-<id da FNRH>`, fixo por FNRH. O PMS devolve o mesmo recibo se receber de novo, e a API não chama o PMS para uma FNRH já enviada (responde 200 com `pmsStatus: SENT`). Resultado: a FNRH chega **uma única vez**, mesmo com o envio repetido.
 - **Falhas.** Rede, timeout, 429 e 5xx são repetidos até `PMS_MAX_ATTEMPTS` vezes (padrão 3, com espera de `PMS_RETRY_DELAY_MILLIS` x nº da tentativa). Recusas (chave inválida, dados recusados) não são repetidas. Se todas falharem, a FNRH continua `CONFIRMED` e fica com `pmsStatus: SEND_ERROR` ("erro de envio"); a resposta é 503 (indisponível), 504 (demorou) ou 502 (recusa), com `details: ["codigo: ..."]` e sem dado pessoal. Basta chamar o endpoint de novo para reenviar. `409 FNRH_NAO_CONFIRMADA` se a FNRH não foi confirmada.
 - **Situação na FNRH:** `pmsStatus` (`NOT_SENT`, `SENT`, `SEND_ERROR`), `pmsAttempts` (soma dos reenvios) e `pmsSentAt`. Migração V9. Nenhum dado pessoal é gravado nessa etapa.
-- **Privacidade.** O que vai ao PMS (nome, CPF, nascimento, documento, estadia) só existe na memória durante o envio. A leitura dos dados do hóspede é auditada, e o envio e o erro entram na auditoria (recurso `FNRH`).
+- **Campos da ficha completa (M22).** Além do básico, o envio leva, **só quando preenchidos**: `uh` (o apartamento) na raiz, e em `hospede`: `documento_orgao`, `sexo` (`M`, `F` ou `O`), `nacionalidade`, `email`, `telefone`, `cep` (8 dígitos) e os blocos `procedencia` e `destino` (cada um com `pais`, `estado` e `cidade`). Os nomes são do nosso contrato, não os do MTur.
+- **Privacidade.** O que vai ao PMS (nome, CPF, nascimento, documento, estadia e, se preenchidos, os dados da ficha completa) só existe na memória durante o envio. A leitura dos dados do hóspede é auditada, e o envio e o erro entram na auditoria (recurso `FNRH`).
 
 Configuração (veja `.env.example`): `PMS_URL` (padrão `http://127.0.0.1:8003`), `PMS_API_KEY` (a mesma do PMS), `PMS_TIMEOUT_SECONDS`, `PMS_MAX_ATTEMPTS`, `PMS_RETRY_DELAY_MILLIS`.
 

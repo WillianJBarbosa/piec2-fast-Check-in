@@ -1,5 +1,7 @@
 package br.com.fastcheckin.domain.guest;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+
 import java.time.LocalDate;
 
 public record GuestPersonalData(
@@ -7,8 +9,15 @@ public record GuestPersonalData(
         String cpf,
         LocalDate dateOfBirth,
         DocumentType documentType,
-        String documentNumber
+        String documentNumber,
+        GuestProfile profile
 ) {
+    /**
+     * O {@code profile} guarda os dados extras da FNRH completa. Hóspedes gravados antes
+     * dele (JSON cifrado sem o campo) chegam aqui com {@code profile} nulo e ficam com o
+     * perfil vazio; o {@code @JsonCreator} deixa claro que a leitura usa este construtor.
+     */
+    @JsonCreator
     public GuestPersonalData {
         if (fullName == null || fullName.isBlank()) {
             throw new IllegalArgumentException("O nome do hóspede é obrigatório.");
@@ -25,5 +34,22 @@ public record GuestPersonalData(
         if (documentNumber == null || documentNumber.isBlank()) {
             throw new IllegalArgumentException("O número do documento é obrigatório.");
         }
+        profile = profile == null ? GuestProfile.EMPTY : profile;
+    }
+
+    /** Dados básicos, sem o perfil da FNRH completa (como era antes). */
+    public GuestPersonalData(
+            String fullName,
+            String cpf,
+            LocalDate dateOfBirth,
+            DocumentType documentType,
+            String documentNumber
+    ) {
+        this(fullName, cpf, dateOfBirth, documentType, documentNumber, GuestProfile.EMPTY);
+    }
+
+    /** Mesmos dados básicos com outro perfil. */
+    public GuestPersonalData withProfile(GuestProfile newProfile) {
+        return new GuestPersonalData(fullName, cpf, dateOfBirth, documentType, documentNumber, newProfile);
     }
 }

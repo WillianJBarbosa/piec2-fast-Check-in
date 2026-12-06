@@ -11,7 +11,9 @@ import br.com.fastcheckin.domain.guest.Guest;
 import br.com.fastcheckin.domain.guest.GuestPersonalData;
 import br.com.fastcheckin.domain.guest.GuestRepository;
 import br.com.fastcheckin.domain.guest.GuestService;
+import br.com.fastcheckin.domain.pms.PmsException;
 import br.com.fastcheckin.domain.pms.PmsPayload;
+import br.com.fastcheckin.domain.pms.PmsStatus;
 import br.com.fastcheckin.domain.stay.Stay;
 import br.com.fastcheckin.domain.stay.StayRepository;
 import org.springframework.stereotype.Service;
@@ -48,12 +50,35 @@ public class FnrhRegistrationService {
 
     @Transactional
     public FnrhRegistration register(UUID stayId, UUID guestId) {
+        return register(stayId, guestId, FnrhDetails.EMPTY);
+    }
+
+    /** Cria a FNRH já com o apartamento (UH), se vier. */
+    @Transactional
+    public FnrhRegistration register(UUID stayId, UUID guestId, FnrhDetails details) {
         Stay stay = stayRepository.findById(stayId)
                 .orElseThrow(() -> new ResourceNotFoundException("Estadia não encontrada."));
         Guest guest = guestRepository.findById(guestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hóspede não encontrado."));
         consentService.requireActive(guestId, ConsentPurpose.CHECKIN_FNRH);
-        return fnrhRegistrationRepository.saveAndFlush(new FnrhRegistration(stay, guest));
+        return fnrhRegistrationRepository.saveAndFlush(new FnrhRegistration(stay, guest, false, details));
+    }
+
+    /**
+     * Completa ou corrige o apartamento. Depois do envio ao PMS a ficha não muda
+     * mais (409), para o que o hotel recebeu continuar igual ao que está aqui.
+     */
+    @Transactional
+    public FnrhRegistration updateDetails(UUID id, FnrhDetails details) {
+        FnrhRegistration registration = get(id);
+        if (registration.getPmsStatus() == PmsStatus.SENT) {
+            throw new PmsException(409, "FNRH_JA_ENVIADA",
+                    "Esta FNRH já foi enviada ao PMS e não pode mais ser alterada.", false);
+        }
+        registration.updateDetails(details);
+        fnrhRegistrationRepository.flush();
+        auditService.record(AuditAction.UPDATE, AuditService.FNRH, id);
+        return registration;
     }
 
     /**
@@ -127,7 +152,32 @@ public class FnrhRegistrationService {
                 data.cpf(),
                 data.dateOfBirth(),
                 data.documentType().name(),
-                data.documentNumber()
+                data.documentNumber(),
+                data.profile(),
+                registration.details()
+        );
+    }
+
+    /**
+     * Monta a ficha completa para imprimir, com os dados pessoais sem máscara. É uma leitura de
+     * dados pessoais: fica na auditoria da FNRH e, pelo GuestService, na do hóspede.
+     */
+    @Transactional(readOnly = true)
+    public FnrhFicha ficha(UUID id) {
+        FnrhRegistration registration = get(id);
+        Stay stay = registration.getStay();
+        GuestPersonalData data = guestService.getPersonalData(registration.getGuest().getId());
+        auditService.record(AuditAction.READ, AuditService.FNRH, id);
+        return new FnrhFicha(
+                registration.getId(),
+                registration.getStatus(),
+                registration.getPmsStatus(),
+                registration.getCreatedAt(),
+                stay.getHotel().getName(),
+                stay.getArrivalDate(),
+                stay.getDepartureDate(),
+                registration.getUnitNumber(),
+                data
         );
     }
 

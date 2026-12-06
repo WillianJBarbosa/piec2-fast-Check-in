@@ -3,13 +3,14 @@ import { Link, rolarPara, useRota } from './router.js';
 import Home from './pages/Home.jsx';
 import Planos from './pages/Planos.jsx';
 import Pagamento from './pages/Pagamento.jsx';
+import Cadastro from './pages/Cadastro.jsx';
 import Header from './components/Header.jsx';
 import Rodape from './components/Rodape.jsx';
 
 // Cor do cabeçalho em cada página (as demais usam o fundo branco).
 const VARIANTES = { '/': 'foto', '/planos': 'tema' };
 
-const TITULOS = { '/': 'Fast Check-In', '/planos': 'Serviços e planos · Fast Check-In', '/pagamento': 'Pagamento · Fast Check-In' };
+const TITULOS = { '/': 'Fast Check-In', '/planos': 'Serviços e planos · Fast Check-In', '/pagamento': 'Pagamento · Fast Check-In', '/cadastro': 'Criar conta · Fast Check-In' };
 
 function NaoEncontrada() {
   return (
@@ -39,6 +40,7 @@ export default function App() {
   if (rota.caminho === '/') pagina = <Home />;
   else if (rota.caminho === '/planos') pagina = <Planos />;
   else if (rota.caminho === '/pagamento') pagina = <Pagamento />;
+  else if (rota.caminho === '/cadastro') pagina = <Cadastro />;
   else pagina = <NaoEncontrada />;
 
   // O cabeçalho é um só e não é recriado ao trocar de página: assim a barra das abas desliza de uma aba para outra.

@@ -1,12 +1,16 @@
 import { planos } from '../content.js';
 import { economia, formatarMoeda, valorPorMes } from '../planos.js';
 import { Link } from '../router.js';
+import { cadastroFeito, obter } from '../cadastro.js';
 import Rodape from '../components/Rodape.jsx';
 import Reveal from '../components/Reveal.jsx';
 import { Check, Seta } from '../components/Icons.jsx';
 
 // Ao passar o mouse (ou focar com o teclado) a cor do plano "enche" o cartão de baixo para cima.
 export default function Planos() {
+  const conta = obter();
+  // Sem conta criada, "Assinar" leva primeiro ao cadastro (que volta para o pagamento com o plano já escolhido).
+  const destino = (id) => (cadastroFeito() ? `/pagamento?plano=${id}` : `/cadastro?plano=${id}`);
   return (
     <>
       <main className="relative min-h-screen bg-fundo py-16 md:py-24">
@@ -26,6 +30,11 @@ export default function Planos() {
             <p className="text-sm font-medium uppercase tracking-widest text-neutral-600">{planos.eyebrow}</p>
             <h1 className="mt-3 font-titulo text-4xl font-extrabold leading-tight text-tinta md:text-5xl">{planos.titulo}</h1>
             <p className="mt-5 text-base text-neutral-800">{planos.subtitulo}</p>
+            {conta && (
+              <p className="mt-4 inline-block rounded bg-white/80 px-4 py-2 text-sm text-neutral-900" role="status">
+                Conta de <strong>{conta.usuario}</strong> pronta. Falta escolher o plano e fazer o pagamento.
+              </p>
+            )}
           </Reveal>
 
           <div className="mt-14 grid items-stretch gap-6 md:grid-cols-3">
@@ -66,7 +75,7 @@ export default function Planos() {
                       </ul>
 
                       <Link
-                        href={`/pagamento?plano=${p.id}`}
+                        href={destino(p.id)}
                         className={`mt-10 block rounded-md bg-neutral-800 px-6 py-3.5 text-center font-medium text-white transition-colors duration-500 group-hover:bg-white group-focus-within:bg-white motion-reduce:transition-none ${p.cor.botao}`}
                       >
                         Assinar plano {p.nome.toLowerCase()}

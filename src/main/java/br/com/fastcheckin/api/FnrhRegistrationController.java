@@ -3,12 +3,15 @@ package br.com.fastcheckin.api;
 import br.com.fastcheckin.domain.facial.FacialException;
 import br.com.fastcheckin.domain.facial.FacialResult;
 import br.com.fastcheckin.domain.facial.FacialVerificationService;
+import br.com.fastcheckin.domain.fnrh.FnrhDetails;
 import br.com.fastcheckin.domain.fnrh.FnrhDocumentService;
+import br.com.fastcheckin.domain.fnrh.FnrhFicha;
 import br.com.fastcheckin.domain.fnrh.FnrhRegistration;
 import br.com.fastcheckin.domain.fnrh.FnrhRegistrationService;
 import br.com.fastcheckin.domain.fnrh.FnrhStatus;
 import br.com.fastcheckin.domain.guest.DocumentType;
 import br.com.fastcheckin.domain.guest.GuestPersonalData;
+import br.com.fastcheckin.domain.guest.GuestProfile;
 import br.com.fastcheckin.domain.ocr.OcrException;
 import br.com.fastcheckin.domain.pms.PmsDispatchService;
 import br.com.fastcheckin.domain.pms.PmsStatus;
@@ -16,6 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -65,9 +69,25 @@ public class FnrhRegistrationController {
         this.maxFacialImageBytes = maxFacialImageBytes;
     }
 
+    /** Dados da hospedagem da ficha: o apartamento do hóspede. Opcional. */
+    public record DetailsRequest(
+            @Size(max = 20, message = "o apartamento deve ter no máximo 20 caracteres")
+            String unitNumber
+    ) {
+
+        FnrhDetails toDetails() {
+            return new FnrhDetails(unitNumber);
+        }
+
+        static FnrhDetails toDetails(DetailsRequest request) {
+            return request == null ? FnrhDetails.EMPTY : request.toDetails();
+        }
+    }
+
     public record FnrhRequest(
             @NotNull(message = "a estadia é obrigatória") UUID stayId,
-            @NotNull(message = "o hóspede é obrigatório") UUID guestId
+            @NotNull(message = "o hóspede é obrigatório") UUID guestId,
+            @Valid DetailsRequest details
     ) {
     }
 
@@ -87,7 +107,8 @@ public class FnrhRegistrationController {
             PmsStatus pmsStatus,
             int pmsAttempts,
             Instant pmsSentAt,
-            Instant createdAt
+            Instant createdAt,
+            String unitNumber
     ) {
 
         static FnrhResponse from(FnrhRegistration registration) {
@@ -102,7 +123,50 @@ public class FnrhRegistrationController {
                     registration.getPmsStatus(),
                     registration.getPmsAttempts(),
                     registration.getPmsSentAt(),
-                    registration.getCreatedAt()
+                    registration.getCreatedAt(),
+                    registration.getUnitNumber()
+            );
+        }
+    }
+
+    /**
+     * A ficha completa para imprimir: estadia, hotel, apartamento e os dados do hóspede <b>sem máscara</b>
+     * (CPF e documento inteiros, como a ficha em papel). Só ADMIN e RECEPCIONISTA.
+     */
+    public record FichaResponse(
+            UUID id,
+            FnrhStatus status,
+            PmsStatus pmsStatus,
+            Instant createdAt,
+            String hotelName,
+            LocalDate arrivalDate,
+            LocalDate departureDate,
+            String unitNumber,
+            String fullName,
+            String cpf,
+            LocalDate dateOfBirth,
+            DocumentType documentType,
+            String documentNumber,
+            GuestProfile profile
+    ) {
+
+        static FichaResponse from(FnrhFicha ficha) {
+            GuestPersonalData data = ficha.personalData();
+            return new FichaResponse(
+                    ficha.id(),
+                    ficha.status(),
+                    ficha.pmsStatus(),
+                    ficha.createdAt(),
+                    ficha.hotelName(),
+                    ficha.arrivalDate(),
+                    ficha.departureDate(),
+                    ficha.unitNumber(),
+                    data.fullName(),
+                    data.cpf(),
+                    data.dateOfBirth(),
+                    data.documentType(),
+                    data.documentNumber(),
+                    data.profile()
             );
         }
     }
@@ -150,7 +214,8 @@ public class FnrhRegistrationController {
 
     @PostMapping
     public ResponseEntity<FnrhResponse> create(@Valid @RequestBody FnrhRequest request) {
-        FnrhRegistration registration = fnrhRegistrationService.register(request.stayId(), request.guestId());
+        FnrhRegistration registration = fnrhRegistrationService.register(
+                request.stayId(), request.guestId(), DetailsRequest.toDetails(request.details()));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(registration.getId())
@@ -280,6 +345,26 @@ public class FnrhRegistrationController {
     @PostMapping("/{id}/confirm")
     public FnrhResponse confirm(@PathVariable UUID id) {
         return FnrhResponse.from(fnrhRegistrationService.confirm(id));
+    }
+
+    /**
+     * Completa ou corrige o apartamento da FNRH. Um corpo vazio limpa. Responde 409 se a
+     * FNRH já foi enviada ao PMS.
+     */
+    @PutMapping("/{id}/details")
+    public FnrhResponse updateDetails(@PathVariable UUID id, @Valid @RequestBody DetailsRequest request) {
+        return FnrhResponse.from(fnrhRegistrationService.updateDetails(id, request.toDetails()));
+    }
+
+    /**
+     * Ficha completa para imprimir, a partir do que está salvo (dados do hóspede sem máscara).
+     * A leitura é auditada e a resposta não deve ser guardada em cache. O TOTEM não acessa esta rota.
+     */
+    @GetMapping("/{id}/ficha")
+    public ResponseEntity<FichaResponse> ficha(@PathVariable UUID id) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(FichaResponse.from(fnrhRegistrationService.ficha(id)));
     }
 
     @GetMapping

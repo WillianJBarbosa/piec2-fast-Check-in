@@ -34,6 +34,16 @@ public class AppUser {
     @Column(nullable = false)
     private boolean active;
 
+    // Preenchidos so no cadastro pelo site (SignupService); nulos nos usuarios criados pelo painel.
+    @Column(name = "full_name", length = 120)
+    private String fullName;
+
+    @Column(length = 160)
+    private String email;
+
+    @Column(length = 30)
+    private String plan;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -45,6 +55,13 @@ public class AppUser {
         this.passwordHash = passwordHash;
         this.role = role;
         this.active = true;
+    }
+
+    public AppUser(String username, String passwordHash, UserRole role, String fullName, String email, String plan) {
+        this(username, passwordHash, role);
+        this.fullName = fullName;
+        this.email = email;
+        this.plan = plan;
     }
 
     public void deactivate() {
@@ -69,6 +86,18 @@ public class AppUser {
 
     public boolean isActive() {
         return active;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPlan() {
+        return plan;
     }
 
     public Instant getCreatedAt() {

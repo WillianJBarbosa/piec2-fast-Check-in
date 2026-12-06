@@ -1,34 +1,20 @@
 import { useState } from 'react';
-import { pagamento, planos } from '../content.js';
+import { cliente, pagamento, planos } from '../content.js';
 import { achar, economia, formatarMoeda, valorPorMes } from '../planos.js';
 import {
   cartaoDeTeste, formatarNumero, formatarValidade, soDigitos, ultimos4, validar,
 } from '../pagamento.js';
+import { criarConta } from '../api.js';
+import { limpar, obter, paraApi } from '../cadastro.js';
 import { Link, useRota } from '../router.js';
+import Campo from '../components/Campo.jsx';
 import Rodape from '../components/Rodape.jsx';
 import Reveal from '../components/Reveal.jsx';
 
 const VAZIO = { nome: '', numero: '', validade: '', cvv: '' };
 
-function Campo({ id, rotulo, erro, ...entrada }) {
-  return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium text-neutral-800">{rotulo}</label>
-      <input
-        id={id}
-        aria-invalid={erro ? 'true' : 'false'}
-        aria-describedby={erro ? `${id}-erro` : undefined}
-        className={`mt-1 w-full rounded border bg-white px-4 py-3 text-base text-tinta outline-none focus:ring-2 ${
-          erro ? 'border-red-600 focus:ring-red-600/30' : 'border-neutral-300 focus:border-ardosia focus:ring-ardosia/30'
-        }`}
-        {...entrada}
-      />
-      {erro && <p id={`${id}-erro`} role="alert" className="mt-1 text-sm text-red-700">{erro}</p>}
-    </div>
-  );
-}
-
 // Página de pagamento SIMULADA. Os dados do cartão ficam só nesta tela (memória) e são apagados ao concluir.
+// Ao concluir, a conta do cadastro (cadastro.js) é criada na API: só vão o plano e os dados da conta, nunca o cartão.
 // Para cobrar de verdade, use os campos hospedados de um gateway (ex.: Stripe, Mercado Pago), nunca um formulário próprio.
 export default function Pagamento() {
   const rota = useRota();
@@ -36,6 +22,9 @@ export default function Pagamento() {
   const [dados, setDados] = useState(VAZIO);
   const [tocados, setTocados] = useState({});
   const [concluido, setConcluido] = useState(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erroApi, setErroApi] = useState(null);
+  const cadastro = obter();
 
   const erros = validar(dados);
   const mostrar = (campo) => (tocados[campo] ? erros[campo] : '');
@@ -47,15 +36,26 @@ export default function Pagamento() {
     setTocados({});
   }
 
-  function enviar(e) {
+  async function enviar(e) {
     e.preventDefault();
+    if (enviando) return;
     if (Object.keys(erros).length > 0) {
       setTocados({ nome: true, numero: true, validade: true, cvv: true });
       return;
     }
-    setConcluido({ plano, final: ultimos4(dados.numero) });
-    setDados(VAZIO); // apaga os dados do cartão da memória
-    setTocados({});
+    setEnviando(true);
+    setErroApi(null);
+    try {
+      const conta = await criarConta(paraApi(cadastro, plano.id));
+      setConcluido({ plano, final: ultimos4(dados.numero), usuario: conta.username });
+      limpar(); // apaga o cadastro (e a senha) da memória
+      setDados(VAZIO); // apaga os dados do cartão da memória
+      setTocados({});
+    } catch (erro) {
+      setErroApi(erro); // o cartão continua na tela para tentar de novo
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -68,6 +68,12 @@ export default function Pagamento() {
               <p className="mt-4 text-neutral-800">{pagamento.semPlano}</p>
               <Link href="/planos" className="mt-8 inline-block rounded bg-ardosia px-8 py-3 text-white hover:bg-neutral-700">Ver planos</Link>
             </Reveal>
+          ) : !concluido && !cadastro ? (
+            <Reveal className="mx-auto max-w-[520px] rounded-2xl bg-white p-10 text-center shadow-md">
+              <h1 className="font-titulo text-3xl font-extrabold text-tinta">{pagamento.titulo}</h1>
+              <p className="mt-4 text-neutral-800">{pagamento.semConta}</p>
+              <Link href={`/cadastro?plano=${plano.id}`} className="mt-8 inline-block rounded bg-ardosia px-8 py-3 text-white hover:bg-neutral-700">{pagamento.criarConta}</Link>
+            </Reveal>
           ) : concluido ? (
             <Reveal tipo="zoom" className="mx-auto max-w-[560px] rounded-2xl bg-white p-10 text-center shadow-md">
               <h1 className="font-titulo text-3xl font-extrabold text-tinta">{pagamento.concluidoTitulo}</h1>
@@ -75,8 +81,13 @@ export default function Pagamento() {
                 Plano {concluido.plano.nome} · {formatarMoeda(concluido.plano.valor)}
               </p>
               <p className="mt-1 text-neutral-700">Cartão final {concluido.final}</p>
+              <p className="mt-6 text-neutral-900">Usuário: <strong>{concluido.usuario}</strong></p>
+              <p className="mt-2 text-sm text-neutral-800">{pagamento.concluidoPainel}</p>
               <p className="mt-6 rounded bg-fundo p-4 text-sm text-neutral-800" role="status">{pagamento.concluidoTexto}</p>
-              <Link href="/" className="mt-8 inline-block rounded bg-ardosia px-8 py-3 text-white hover:bg-neutral-700">Voltar à página inicial</Link>
+              <a href={cliente.href} className="mt-8 inline-block rounded bg-ardosia px-8 py-3 text-white hover:bg-neutral-700">{pagamento.entrarPainel}</a>
+              <div className="mt-4">
+                <Link href="/" className="text-sm underline underline-offset-2">Voltar à página inicial</Link>
+              </div>
             </Reveal>
           ) : (
             <div className="grid gap-8 lg:grid-cols-[1.25fr_1fr]">
@@ -120,8 +131,19 @@ export default function Pagamento() {
                       erro={mostrar('cvv')}
                     />
                   </div>
-                  <button type="submit" className="w-full rounded-md bg-ardosia px-6 py-4 text-base font-medium text-white transition hover:bg-neutral-700">
-                    {pagamento.botaoPagar} · {formatarMoeda(plano.valor)}
+                  {erroApi && (
+                    <div role="alert" className="rounded border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+                      <p>{erroApi.message}</p>
+                      {erroApi.status === 409 && (
+                        <Link href={`/cadastro?plano=${plano.id}`} className="mt-2 inline-block font-medium underline underline-offset-2">{pagamento.corrigirCadastro}</Link>
+                      )}
+                    </div>
+                  )}
+                  <button
+                    type="submit" disabled={enviando}
+                    className="w-full rounded-md bg-ardosia px-6 py-4 text-base font-medium text-white transition hover:bg-neutral-700 disabled:opacity-60"
+                  >
+                    {enviando ? pagamento.criandoConta : `${pagamento.botaoPagar} · ${formatarMoeda(plano.valor)}`}
                   </button>
                 </form>
               </Reveal>

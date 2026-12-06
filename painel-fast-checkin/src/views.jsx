@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { api, data as dt } from './api';
 import * as I from './icons.jsx';
 import { Botao, Erro, Estado, ROSTO, Rosto, Rotulo, Selo, Tabela, Titulo, cartao, campo, situacao, useAcao } from './ui.jsx';
+import FichaCompleta from './FichaCompleta.jsx';
+import FichaImpressao, { Impressora } from './FichaImpressao.jsx';
+import { faltando } from './fnrh.js';
 
 /* ---------- regras de confirmação (a lógica é a mesma de antes; só o visual mudou) ---------- */
 const confirmar = (f, rodar) => {
@@ -139,22 +142,56 @@ export function Fichas({ dados, recarregar }) {
   const [f, setF] = useState({ stayId: '', guestId: '' });
   const [filtro, setFiltro] = useState('pend');
   const [manual, setManual] = useState(false);
+  const [completa, setCompleta] = useState(null); // null = fechado; 'nova' ou { ficha, hospede } para completar uma ficha que já existe
+  const [ok, setOk] = useState('');
+  const [okFicha, setOkFicha] = useState(null); // id da ficha que acabou de ser salva: o aviso de sucesso oferece imprimi-la
+  const [imprimir, setImprimir] = useState(null); // id da ficha aberta para impressão
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const hospedeDe = (id) => dados.guests.find((g) => g.id === id);
   const ord = [...dados.fnrh].sort((a, b) => Number(b.reviewRequired) - Number(a.reviewRequired));
+  const incompleta = (x) => faltando(hospedeDe(x.guestId), x).length > 0;
   const filtros = {
     revisar: (x) => x.status === 'PENDING' && x.reviewRequired,
     pend: (x) => x.status === 'PENDING',
+    incompletas: incompleta,
     todas: () => true,
   };
   const linhas = ord.filter(filtros[filtro]);
-  const abas = [['revisar', 'Para revisar'], ['pend', 'Pendentes'], ['todas', 'Todas']];
+  const abas = [['revisar', 'Para revisar'], ['pend', 'Pendentes'], ['incompletas', 'Dados incompletos'], ['todas', 'Todas']];
+  const dadosFnrh = (x) => {
+    const falta = faltando(hospedeDe(x.guestId), x);
+    return falta.length === 0
+      ? <Selo tom="verde">Completa</Selo>
+      : <span className="grid gap-1"><Selo tom="ambar">Faltam {falta.length}</Selo><span className="max-w-[14rem] text-xs text-ardosia/70">{falta.join(', ')}</span></span>;
+  };
+  const abrirNova = () => { setOk(''); setOkFicha(null); setManual(false); setCompleta('nova'); };
+  const abrirCompletar = (x) => { setOk(''); setOkFicha(null); setManual(false); setCompleta({ ficha: x, hospede: hospedeDe(x.guestId) }); };
   return (
     <>
       <Titulo icone={I.FichaCheck} t="Fichas FNRH" sub="O recepcionista confere os dados antes de confirmar a ficha." />
       <div className="mb-6">
-        <p className="mb-2 text-sm text-ardosia/80">As fichas nascem sozinhas quando o totem lê o documento. Crie uma à mão só se o hóspede foi cadastrado manualmente.</p>
-        <Botao cor="claro" onClick={() => setManual(!manual)}>{manual ? 'Fechar cadastro manual' : 'Criar ficha manualmente'}</Botao>
+        <p className="mb-2 text-sm text-ardosia/80">As fichas do totem nascem sozinhas quando ele lê o documento, mas só com os dados básicos: use <strong>Completar dados</strong> para juntar o que a ficha oficial pede a mais (sexo, nacionalidade, CEP, procedência, destino e apartamento). Todo check-in já deixa a ficha salva aqui. Use <strong>Imprimir ficha</strong> para gerar a folha A4 (ou salvá-la em PDF). Para cadastrar tudo de uma vez, crie uma <strong>ficha completa</strong> (há um botão que preenche dados fictícios, para demonstrar).</p>
+        <div className="flex flex-wrap gap-3">
+          <Botao onClick={abrirNova} disabled={completa === 'nova'}><I.Mais className="h-4 w-4" />Nova ficha completa (FNRH)</Botao>
+          <Botao cor="claro" onClick={() => setManual(!manual)}>{manual ? 'Fechar cadastro manual' : 'Criar ficha manualmente'}</Botao>
+        </div>
       </div>
+      {ok && (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <span>{ok}</span>
+          {okFicha && <Botao tam="p" cor="claro" onClick={() => setImprimir(okFicha)}><Impressora />Imprimir ficha</Botao>}
+        </div>
+      )}
+      {imprimir && <FichaImpressao key={imprimir} id={imprimir} aoFechar={() => setImprimir(null)} />}
+      {completa && (
+        <FichaCompleta
+          key={completa === 'nova' ? 'nova' : completa.ficha.id}
+          dados={dados}
+          recarregar={recarregar}
+          existente={completa === 'nova' ? undefined : completa}
+          aoFechar={(mensagem, fichaId) => { setCompleta(null); if (mensagem) { setOk(mensagem); setOkFicha(fichaId ?? null); } }}
+        />
+      )}
       {manual && (
       <form onSubmit={(e) => { e.preventDefault(); rodar(() => api('/fnrh-registrations', { method: 'POST', body: f })); }} className={`mb-6 grid gap-4 md:grid-cols-3 ${cartao}`}>
         <Rotulo t="Estadia"><select required value={f.stayId} onChange={set('stayId')} className={campo}><option value="">Selecione</option>{dados.stays.map((s) => <option key={s.id} value={s.id}>{nomeEstadia(s, dados.hotels)}</option>)}</select></Rotulo>
@@ -164,7 +201,7 @@ export function Fichas({ dados, recarregar }) {
       </form>
       )}
       {!manual && <Erro m={erro} />}
-      <div className="mb-4 inline-flex rounded-full bg-white p-1 shadow-cartao ring-1 ring-ardosia/10" role="tablist">
+      <div className="mb-4 inline-flex flex-wrap rounded-full bg-white p-1 shadow-cartao ring-1 ring-ardosia/10" role="tablist">
         {abas.map(([id, nome]) => (
           <button key={id} role="tab" aria-selected={filtro === id} onClick={() => setFiltro(id)}
             className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${filtro === id ? 'bg-ardosia text-white' : 'text-ardosia hover:bg-ardosia-claro'}`}>
@@ -172,9 +209,13 @@ export function Fichas({ dados, recarregar }) {
           </button>
         ))}
       </div>
-      <Tabela cols={['Hóspede', 'Estadia', 'Situação', 'Rosto', 'Ação']} vazio="Nenhuma ficha neste filtro."
-        linhas={linhas.map((x) => [<span key="n" className="font-medium text-ardosia-escuro">{dados.guests.find((g) => g.id === x.guestId)?.fullName ?? ''}</span>, nomeEstadia(dados.stays.find((s) => s.id === x.stayId) ?? {}, dados.hotels), situacao(x), <Rosto key="r" f={x} />,
+      <Tabela cols={['Hóspede', 'Estadia', 'Situação', 'Rosto', 'Dados FNRH', 'Ação']} vazio="Nenhuma ficha neste filtro."
+        linhas={linhas.map((x) => [<span key="n" className="font-medium text-ardosia-escuro">{hospedeDe(x.guestId)?.fullName ?? ''}</span>, nomeEstadia(dados.stays.find((s) => s.id === x.stayId) ?? {}, dados.hotels), situacao(x), <Rosto key="r" f={x} />, <span key="d">{dadosFnrh(x)}</span>,
           <div key="a" className="flex flex-wrap gap-2">
+            <Botao tam="p" cor="claro" onClick={() => setImprimir(x.id)}><Impressora />Imprimir ficha</Botao>
+            {hospedeDe(x.guestId) && (
+              <Botao tam="p" cor="claro" disabled={ocupado} onClick={() => abrirCompletar(x)}><I.FichaCheck className="h-4 w-4" />{x.pmsStatus === 'SENT' ? 'Ver dados' : 'Completar dados'}</Botao>
+            )}
             {(x.facialResult === 'REVISAR' || x.facialResult === 'DIFERENTE') && !x.facialConfirmedManually && (
               <Botao tam="p" cor="claro" disabled={ocupado} onClick={() => confirmarRosto(x, rodar)}><I.Rosto className="h-4 w-4" />Confirmar rosto</Botao>
             )}

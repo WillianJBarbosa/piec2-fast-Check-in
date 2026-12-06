@@ -74,7 +74,30 @@ public class GuestService {
     @Transactional
     public GuestView update(UUID guestId, GuestPersonalData personalData) {
         Guest guest = findGuest(guestId);
-        guest.replacePersonalDataCiphertext(encrypt(personalData));
+        // Quem não envia o perfil (por exemplo, o totem corrigindo o nome) não apaga o que a
+        // recepção já preencheu. Para limpar ou trocar o perfil, use updateProfile.
+        GuestPersonalData toSave = personalData.profile().hasAnyData()
+                ? personalData
+                : personalData.withProfile(decrypt(guest).profile());
+        guest.replacePersonalDataCiphertext(encrypt(toSave));
+        guestRepository.flush();
+        audit(AuditAction.UPDATE, guestId);
+        return toView(guest);
+    }
+
+    /** Perfil completo (sem máscara), para a recepção editar. Toda leitura é auditada. */
+    @Transactional(readOnly = true)
+    public GuestProfile getProfile(UUID guestId) {
+        GuestProfile profile = decrypt(findGuest(guestId)).profile();
+        audit(AuditAction.READ, guestId);
+        return profile;
+    }
+
+    /** Troca o perfil inteiro; nome, CPF e documento ficam como estão. Perfil vazio limpa os extras. */
+    @Transactional
+    public GuestView updateProfile(UUID guestId, GuestProfile profile) {
+        Guest guest = findGuest(guestId);
+        guest.replacePersonalDataCiphertext(encrypt(decrypt(guest).withProfile(profile)));
         guestRepository.flush();
         audit(AuditAction.UPDATE, guestId);
         return toView(guest);

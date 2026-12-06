@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { cliente, marca, menu } from '../content.js';
+import { cliente, conta, marca, menu } from '../content.js';
 import { Link, useRota } from '../router.js';
 import { Menu, Fechar } from './Icons.jsx';
 
@@ -24,6 +24,7 @@ const ESTILO = {
     painel: 'bg-white/95 text-neutral-900',
     divisor: 'border-neutral-200',
     cliente: 'bg-neutral-900 text-white hover:bg-neutral-700',
+    conta: 'border-2 border-neutral-900 text-neutral-900 hover:bg-neutral-900 hover:text-white',
   },
   tema: {
     posicao: 'relative',
@@ -35,6 +36,7 @@ const ESTILO = {
     painel: 'bg-vinho-escuro text-creme',
     divisor: 'border-creme/15',
     cliente: 'bg-ouro text-vinho-escuro hover:bg-ouro-claro',
+    conta: 'border-2 border-ouro text-ouro-claro hover:bg-ouro hover:text-vinho-escuro',
   },
   solido: {
     posicao: 'relative',
@@ -46,6 +48,7 @@ const ESTILO = {
     painel: 'bg-white text-neutral-900',
     divisor: 'border-neutral-200',
     cliente: 'bg-neutral-900 text-white hover:bg-neutral-700',
+    conta: 'border-2 border-neutral-900 text-neutral-900 hover:bg-neutral-900 hover:text-white',
   },
 };
 
@@ -153,12 +156,20 @@ export default function Header({ variante = 'foto' }) {
               />
             </ul>
           </nav>
-          <a
-            href={cliente.href}
-            className={`rounded-full px-5 py-2 text-[13px] font-semibold transition-colors duration-300 ${e.cliente}`}
-          >
-            {cliente.rotulo}
-          </a>
+          <div className="flex items-center gap-3">
+            <Link
+              href={conta.href}
+              className={`rounded-full px-5 py-[6px] text-[13px] font-semibold transition-colors duration-300 ${e.conta}`}
+            >
+              {conta.rotulo}
+            </Link>
+            <a
+              href={cliente.href}
+              className={`rounded-full px-5 py-2 text-[13px] font-semibold transition-colors duration-300 ${e.cliente}`}
+            >
+              {cliente.rotulo}
+            </a>
+          </div>
         </div>
 
         <button
@@ -188,6 +199,13 @@ export default function Header({ variante = 'foto' }) {
               </li>
             ))}
           </ul>
+          <Link
+            href={conta.href}
+            onClick={() => setAberto(false)}
+            className={`mt-3 block rounded-full px-5 py-[10px] text-center text-base font-semibold ${e.conta}`}
+          >
+            {conta.rotulo}
+          </Link>
           <a href={cliente.href} className={`mt-3 block rounded-full px-5 py-3 text-center text-base font-semibold ${e.cliente}`}>
             {cliente.rotulo}
           </a>

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "demo": "vite --mode demo",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "node teste-ficha.mjs"
   },
   "dependencies": {
     "@fontsource/archivo": "^5.1.0",
