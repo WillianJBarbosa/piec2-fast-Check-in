@@ -1,0 +1,159 @@
+/*
+  Folha da ficha FNRH (FichaImpressao.jsx). Na tela: janela por cima do painel com a folha A4.
+  Ao imprimir: só a folha sai, em uma página A4 sem margem do navegador (assim ele não escreve
+  endereço e data nas bordas); o espaço em volta vem do padding da própria folha.
+*/
+
+/* ---------- na tela ---------- */
+.fi-tela {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  padding: 1rem;
+  background: rgba(34, 44, 59, 0.82);
+}
+body.imprimindo { overflow: hidden; }
+
+.fi-barra {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 210mm;
+  max-width: 100%;
+  margin: 0 auto 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(16, 24, 40, 0.25);
+}
+.fi-aviso { font-size: 0.875rem; color: #3e4c62; }
+.fi-acoes { display: flex; gap: 0.5rem; }
+.fi-erro {
+  width: 210mm;
+  max-width: 100%;
+  margin: 0 auto 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.5rem;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.875rem;
+}
+
+.fi-folha {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto 2rem;
+  padding: 14mm 15mm 12mm;
+  background: #fff;
+  color: #111;
+  font: 10pt/1.35 Roboto, Arial, Helvetica, sans-serif;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+
+.fi-so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- a folha ---------- */
+.fi-cab {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8mm;
+  padding-bottom: 4mm;
+  border-bottom: 1.4pt solid #111;
+}
+.fi-marca { margin: 0 0 1mm; font-size: 8pt; font-weight: 700; letter-spacing: 0.18em; color: #555; }
+.fi-folha h1 { margin: 0; font: 800 15pt/1.2 Archivo, Arial, Helvetica, sans-serif; }
+.fi-sub { margin: 1mm 0 0; font-size: 9pt; color: #444; }
+.fi-meta { display: grid; gap: 1.2mm; margin: 0; font-size: 8.5pt; text-align: right; }
+.fi-meta div { display: flex; justify-content: flex-end; gap: 2mm; }
+.fi-meta dt { color: #555; }
+.fi-meta dd { margin: 0; font-weight: 700; }
+
+.fi-secao { margin-top: 7mm; }
+.fi-secao h2 {
+  margin: 0 0 1.5mm;
+  padding: 1.2mm 2mm;
+  background: #e6e9ee;
+  font: 700 8.5pt/1.2 Roboto, Arial, Helvetica, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.fi-grade { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 4mm; row-gap: 2.5mm; padding-top: 2mm; }
+.fi-campo {
+  display: flex;
+  flex-direction: column;
+  min-height: 13mm;
+  padding-top: 1mm;
+  border-bottom: 0.6pt solid #222;
+}
+/* rótulo no alto e valor assentado na linha: os campos de uma mesma fileira ficam alinhados mesmo com rótulos de tamanhos diferentes */
+.fi-rotulo { font-size: 6.8pt; line-height: 1.2; letter-spacing: 0.06em; text-transform: uppercase; color: #555; }
+.fi-valor { display: flex; flex: 1; align-items: flex-end; padding: 0.5mm 0 0.9mm; font-size: 10.5pt; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.fi-opcoes { display: flex; flex: 1; flex-wrap: wrap; align-items: flex-end; gap: 1mm 4mm; padding: 0.5mm 0 1.2mm; font-size: 10pt; }
+.fi-opcao { display: inline-flex; align-items: center; gap: 1.5mm; }
+.fi-caixa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.8mm;
+  height: 3.8mm;
+  border: 0.8pt solid #111;
+  font-size: 8pt;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.fi-local { margin: 11mm 0 0; font-size: 10pt; }
+.fi-traco { display: inline-block; width: 80mm; border-bottom: 0.6pt solid #222; }
+.fi-assin { display: grid; grid-template-columns: 1fr 1fr; gap: 14mm; margin-top: 20mm; }
+.fi-linha { padding-top: 1.5mm; border-top: 0.8pt solid #111; text-align: center; font-size: 8.5pt; }
+
+.fi-rodape {
+  display: flex;
+  justify-content: space-between;
+  gap: 6mm;
+  margin-top: auto;
+  padding-top: 3mm;
+  border-top: 0.5pt solid #999;
+  font-size: 7.5pt;
+  color: #555;
+}
+.fi-rodape span:last-child { flex-shrink: 0; }
+
+/* ---------- na impressão: só a folha ---------- */
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  html, body { height: auto; background: #fff !important; }
+  body.imprimindo { overflow: visible; }
+  body.imprimindo > #root { display: none !important; }
+  .fi-tela { position: static; overflow: visible; padding: 0; background: none; }
+  .fi-barra, .fi-erro { display: none !important; }
+  .fi-folha {
+    width: 210mm;
+    height: 296mm; /* um pouco menos que 297mm: evita uma segunda página em branco */
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+    box-shadow: none;
+    break-after: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

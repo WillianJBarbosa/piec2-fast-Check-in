@@ -1,5 +1,7 @@
 package br.com.fastcheckin.domain.pms;
 
+import br.com.fastcheckin.domain.guest.GuestProfile;
+import br.com.fastcheckin.domain.guest.Place;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -105,7 +107,36 @@ public class HttpPmsClient implements PmsClient {
         guest.put("data_nascimento", payload.dateOfBirth().toString());
         guest.put("documento_tipo", payload.documentType());
         guest.put("documento_numero", payload.documentNumber());
+
+        // Campos extras da FNRH completa: só vão ao PMS os que foram preenchidos.
+        GuestProfile profile = payload.profile();
+        putIfPresent(guest, "documento_orgao", profile.documentIssuer());
+        putIfPresent(guest, "sexo", profile.sex() == null ? null : profile.sex().name());
+        putIfPresent(guest, "nacionalidade", profile.nationality());
+        putIfPresent(guest, "email", profile.email());
+        putIfPresent(guest, "telefone", profile.phone());
+        putIfPresent(guest, "cep", profile.postalCode());
+        putPlace(guest, "procedencia", profile.origin());
+        putPlace(guest, "destino", profile.destination());
+
+        putIfPresent(root, "uh", payload.details().unitNumber());
         return root;
+    }
+
+    private static void putIfPresent(ObjectNode node, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            node.put(key, value);
+        }
+    }
+
+    private static void putPlace(ObjectNode parent, String key, Place place) {
+        if (place == null || !place.hasAnyData()) {
+            return;
+        }
+        ObjectNode node = parent.putObject(key);
+        putIfPresent(node, "pais", place.country());
+        putIfPresent(node, "estado", place.state());
+        putIfPresent(node, "cidade", place.city());
     }
 
     private PmsReceipt parse(byte[] body) {

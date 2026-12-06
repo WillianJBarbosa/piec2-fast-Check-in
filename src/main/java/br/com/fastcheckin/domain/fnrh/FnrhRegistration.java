@@ -72,6 +72,10 @@ public class FnrhRegistration {
     @Column(name = "pms_sent_at")
     private Instant pmsSentAt;
 
+    /** Apartamento (unidade habitacional) do hóspede (V11). Nulo até a recepção preencher. */
+    @Column(name = "unit_number", length = 20)
+    private String unitNumber;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -88,6 +92,21 @@ public class FnrhRegistration {
         this.guest = guest;
         this.status = FnrhStatus.PENDING;
         this.reviewRequired = reviewRequired;
+    }
+
+    public FnrhRegistration(Stay stay, Guest guest, boolean reviewRequired, FnrhDetails details) {
+        this(stay, guest, reviewRequired);
+        updateDetails(details);
+    }
+
+    /** Troca os dados da hospedagem pelos recebidos (nulo ou vazio limpa). */
+    public void updateDetails(FnrhDetails details) {
+        FnrhDetails safe = details == null ? FnrhDetails.EMPTY : details;
+        this.unitNumber = safe.unitNumber();
+    }
+
+    public FnrhDetails details() {
+        return new FnrhDetails(unitNumber);
     }
 
     public void changeStatus(FnrhStatus newStatus) {
@@ -172,6 +191,10 @@ public class FnrhRegistration {
 
     public Instant getPmsSentAt() {
         return pmsSentAt;
+    }
+
+    public String getUnitNumber() {
+        return unitNumber;
     }
 
     public Instant getCreatedAt() {
