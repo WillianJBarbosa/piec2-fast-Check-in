@@ -18,7 +18,7 @@ Usa documentos FICTÍCIOS (gerados por gerar_documentos_ficticios.py, em amostra
 imagem como o totem faz (frente e verso empilhados, 1600 px de largura). Imprime só tempos, tamanhos e "igual/DIFERENTE":
 nenhum valor lido é mostrado e nada é gravado.
 
-Para um número limpo, pare os serviços e feche outros programas pesados antes (o medir-desempenho.bat avisa).
+Para um número limpo, pare os serviços e feche outros programas pesados antes (o scripts/medir-desempenho.bat avisa).
 """
 import argparse
 import contextlib

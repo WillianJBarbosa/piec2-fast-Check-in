@@ -10,7 +10,7 @@ Foi com estas leituras que apareceram três erros que os testes fictícios não 
 colava as linhas da data de nascimento e do documento de origem; a palavra CNH, que o RG imprime na lista de documentos
 apresentados, fazia do RG uma CNH; e um pedaço de número ao lado do RG virava registro de CNH.
 
-Para acrescentar uma leitura nova: rode diagnosticar-leitura.bat, troque os dados pessoais por fictícios (formato igual,
+Para acrescentar uma leitura nova: rode scripts/diagnosticar-leitura.bat, troque os dados pessoais por fictícios (formato igual,
 CPF válido) e inclua no JSON. Nunca ponha aqui uma leitura com dados de verdade.
 
 Rode com:  python -m unittest -v test_leituras_reais
