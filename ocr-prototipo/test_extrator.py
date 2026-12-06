@@ -384,6 +384,31 @@ class NomeCriticoTest(unittest.TestCase):
         linhas = [lixo, "MARIA APARECIDA DOS SANTOS", "FILIACAO", "PEDRO ALVES LIMA"]
         self.assertEqual(extrator._achar_nome(linhas)["valor"], "MARIA APARECIDA DOS SANTOS")
 
+    def test_cabecalho_mal_lido_empatado_com_o_nome_perde_para_a_linha_limpa(self):
+        # Leitura real de um RG de Pernambuco (dados pessoais trocados por fictícios): o rótulo NOME saiu como "nco" e FILIAÇÃO
+        # não foi lida. O cabeçalho estragado (linha 4) e o nome (linha 5) empatavam e o cabeçalho ganhava por vir primeiro.
+        linhas = [
+            "aepublica FedeaaA 7 ",
+            "ESTADO DE Pernambuco",
+            "SecretaaiA De Defesa Social",
+            "PoUCIA Civil De Peanambuco Puntuto de DennacacAO Tavanes Bual",
+            "Marcelo Antonio da Costa Ribeiro",
+            "nco",
+            "Renato Alves Ribeiro",
+            "Sandra Maria 0a Costa",
+            "AAUAALDADL Surubim Pe",
+            "12/03/1998 Sosipe",
+            "Aiuriroaaal 11.400.758 Daiadl Upldicao 16/04/2020",
+            "U 52998224725 DNi",
+        ]
+        achado = extrator._achar_nome(linhas)
+        self.assertEqual(achado["valor"], "MARCELO ANTONIO DA COSTA RIBEIRO")
+        self.assertEqual(achado["origem"], "inferido")  # sem rótulo, segue como palpite para o hóspede conferir
+
+    def test_empate_entre_linhas_limpas_continua_ficando_com_a_primeira(self):
+        linhas = ["MARIA APARECIDA DOS SANTOS", "JOSE CARLOS PEREIRA", "ANA LUCIA ROCHA"]
+        self.assertEqual(extrator._achar_nome(linhas)["valor"], "MARIA APARECIDA DOS SANTOS")
+
     def test_sem_pista_e_com_lixo_junto_nao_chuta(self):
         lixo = "BQRIHLIA OEDQTIVA XO PLAZIL"
         self.assertIsNone(extrator._achar_nome([lixo, "MARIA APARECIDA DOS SANTOS"]))
