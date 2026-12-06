@@ -99,3 +99,29 @@ export function useCamera({ papel = 'documento', facing = papel === 'rosto' ? 'u
     escolher, automatica, tentarDeNovo,
   };
 }
+
+/*
+ * A imagem da câmera já está aparecendo? Olha o próprio <video> a cada instante, em vez de depender do evento
+ * "loadeddata": ele pode disparar antes de o React saber da câmera nova, e um reset logo depois deixava a tela
+ * esperando para sempre (botão desligado e contagem parada em "Abrindo a câmera…").
+ * Devolve também a proporção da imagem, para a moldura do vídeo.
+ */
+export function useProntaDaCamera(videoRef, atualId) {
+  const [pronta, setPronta] = useState(false);
+  const [aspecto, setAspecto] = useState(16 / 9);
+  useEffect(() => {
+    const ver = () => {
+      const el = videoRef.current;
+      const ok = !!el && !!el.srcObject && el.readyState >= 2 && el.videoWidth > 0;
+      setPronta(ok);
+      if (ok) {
+        const novo = el.videoWidth / el.videoHeight;
+        setAspecto((a) => (Math.abs(a - novo) < 0.001 ? a : novo));
+      }
+    };
+    ver();
+    const t = setInterval(ver, 150);
+    return () => clearInterval(t);
+  }, [videoRef, atualId]);
+  return { pronta, aspecto };
+}

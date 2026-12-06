@@ -2,21 +2,21 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Icone, Svg } from './Icone';
 
 const COR = {
-  vinho: 'bg-vinho text-creme active:bg-vinho-escuro',
-  ouro: 'bg-ouro text-vinho-escuro active:bg-ouro-claro',
-  claro: 'border-4 border-vinho bg-white text-vinho active:bg-vinho/10',
+  azul: 'bg-azul text-creme active:bg-azul-escuro',
+  ouro: 'bg-ouro text-azul-escuro active:bg-ouro-claro',
+  claro: 'border-4 border-azul bg-white text-azul active:bg-azul/10',
   verde: 'bg-emerald-700 text-white active:bg-emerald-800',
 };
 
-/* Botão grande de toque. cor: vinho (principal), ouro (destaque), claro (secundário). */
-export function Botao({ cor = 'vinho', className = '', ...p }) {
+/* Botão grande de toque. cor: azul (principal), ouro (destaque), claro (secundário). */
+export function Botao({ cor = 'azul', className = '', ...p }) {
   return <button type="button" data-principal={cor === 'claro' ? undefined : ''} {...p} className={`flex min-h-16 items-center justify-center gap-3 rounded-2xl px-7 text-center font-titulo text-2xl font-extrabold leading-tight shadow-cartao transition-colors disabled:cursor-not-allowed disabled:opacity-45 max-sm:min-h-14 max-sm:px-4 max-sm:text-xl ${COR[cor]} ${className}`} />;
 }
 
 const TOM = {
   alerta: 'bg-amber-100 text-amber-950',
   erro: 'bg-red-50 text-red-900',
-  info: 'bg-vinho/10 text-vinho-escuro',
+  info: 'bg-azul/10 text-azul-escuro',
   ok: 'bg-emerald-100 text-emerald-900',
 };
 export function Aviso({ tom = 'alerta', icone = 'alerta', titulo, children, ...p }) {
@@ -34,7 +34,7 @@ export function Logo({ className = 'text-3xl' }) {
 
 export function BotaoAjuda({ aoClicar, className = '' }) {
   return (
-    <button type="button" onClick={aoClicar} className={`flex items-center gap-2 rounded-full bg-ouro px-5 py-3 font-titulo text-xl font-extrabold text-vinho-escuro shadow-cartao active:bg-ouro-claro ${className}`}>
+    <button type="button" onClick={aoClicar} className={`flex items-center gap-2 rounded-full bg-ouro px-5 py-3 font-titulo text-xl font-extrabold text-azul-escuro shadow-cartao active:bg-ouro-claro ${className}`}>
       <Icone nome="sino" className="h-7 w-7" /><span className="hidden sm:inline">Preciso de ajuda</span><span className="sm:hidden">Ajuda</span>
     </button>
   );
@@ -44,7 +44,7 @@ export function BotaoAjuda({ aoClicar, className = '' }) {
 export function Topo({ passos, atual, aoAjuda }) {
   const n = passos.length;
   return (
-    <header className="padrao-topo shrink-0 bg-vinho text-creme">
+    <header className="padrao-topo shrink-0 bg-azul text-creme">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-8 xl:flex-nowrap">
         <Logo className="text-2xl sm:text-3xl" />
         <BotaoAjuda aoClicar={aoAjuda} className="order-2 ml-auto xl:order-3" />
@@ -55,7 +55,7 @@ export function Topo({ passos, atual, aoAjuda }) {
               <li key={id} aria-current={i === atual ? 'step' : undefined} className="relative flex flex-col items-center gap-1">
                 {/* linha que liga o centro deste círculo ao do próximo */}
                 {i < n - 1 && <span aria-hidden="true" className={`absolute left-1/2 top-[1.125rem] h-0.5 w-full -translate-y-1/2 ${i < atual ? 'bg-creme' : 'bg-creme/25'}`} />}
-                <span className={`relative flex h-9 w-9 items-center justify-center rounded-full border-2 font-titulo text-lg font-extrabold ${i === atual ? 'border-ouro bg-ouro text-vinho-escuro' : i < atual ? 'border-creme bg-creme text-vinho' : 'border-creme/40 bg-vinho text-creme/50'}`}>
+                <span className={`relative flex h-9 w-9 items-center justify-center rounded-full border-2 font-titulo text-lg font-extrabold ${i === atual ? 'border-ouro bg-ouro text-azul-escuro' : i < atual ? 'border-creme bg-creme text-azul' : 'border-creme/40 bg-azul text-creme/50'}`}>
                   {i < atual ? <Svg nome="check" className="h-5 w-5" /> : i + 1}
                 </span>
                 <span className={`text-base font-bold leading-none ${i === atual ? 'text-ouro-claro' : i < atual ? 'text-creme' : 'text-creme/50'}`}>{nome}</span>
@@ -87,8 +87,8 @@ export function Tela({ icone, titulo, subtitulo, voltar, acoes, aviso, cheio = f
         <div className={`mx-auto flex w-full max-w-5xl flex-col items-center gap-4 px-5 py-5 sm:px-8 ${cheio ? 'h-full min-h-[22rem]' : 'min-h-full justify-center gap-5 py-6'}`}>
           {titulo && (
             <header className="flex flex-col items-center gap-2 text-center">
-              {icone && <span className="text-vinho [@media(max-height:820px)]:hidden">{icone}</span>}
-              <h1 className={`font-titulo font-extrabold leading-tight text-vinho-escuro ${cheio ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-5xl'}`}>{titulo}</h1>
+              {icone && <span className="text-azul [@media(max-height:820px)]:hidden">{icone}</span>}
+              <h1 className={`font-titulo font-extrabold leading-tight text-azul-escuro ${cheio ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-5xl'}`}>{titulo}</h1>
               {subtitulo && <p className={`max-w-3xl leading-snug text-tinta/80 ${cheio ? 'text-xl' : 'text-2xl'}`}>{subtitulo}</p>}
             </header>
           )}
@@ -96,7 +96,7 @@ export function Tela({ icone, titulo, subtitulo, voltar, acoes, aviso, cheio = f
         </div>
       </div>
       {(acoes || voltar) && (
-        <footer className="shrink-0 border-t border-vinho/10 bg-white px-5 py-4 shadow-[0_-8px_24px_rgba(42,28,32,0.06)] sm:px-8">
+        <footer className="shrink-0 border-t border-azul/10 bg-white px-5 py-4 shadow-[0_-8px_24px_rgba(16,24,40,0.06)] sm:px-8">
           {aviso && <div className="mx-auto mb-3 max-w-6xl">{aviso}</div>}
           {/* Tela grande: Voltar e opções à esquerda, a ação principal (colorida) à direita; se faltar largura, a principal desce para a linha de baixo.
               Celular: duas colunas, com a ação principal ocupando a linha de baixo inteira. */}
@@ -136,7 +136,7 @@ export function useCaber(aspecto, reservaRem = 0) {
 /* Janela por cima da tela (ajuda, aviso de inatividade, escolha de câmera, foto ampliada). */
 export function Janela({ rotulo, aoFechar, escura = false, largo = false, children }) {
   return (
-    <div role="dialog" aria-modal="true" aria-label={rotulo} onClick={aoFechar} className={`fixed inset-0 z-30 flex items-end justify-center p-4 sm:items-center sm:p-6 ${escura ? 'bg-black/90' : 'bg-vinho-escuro/80'}`}>
+    <div role="dialog" aria-modal="true" aria-label={rotulo} onClick={aoFechar} className={`fixed inset-0 z-30 flex items-end justify-center p-4 sm:items-center sm:p-6 ${escura ? 'bg-black/90' : 'bg-azul-escuro/80'}`}>
       <div onClick={(e) => e.stopPropagation()} className={`max-h-full w-full overflow-y-auto ${largo ? 'max-w-5xl' : 'max-w-2xl'}`}>{children}</div>
     </div>
   );

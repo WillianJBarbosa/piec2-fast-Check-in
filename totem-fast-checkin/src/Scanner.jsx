@@ -98,7 +98,7 @@ export function Scanner({ lado, titulo, icone, dica, onFoto, onVoltar, onPular, 
         <Botao cor="ouro" onClick={() => onFoto(foto)}><Svg nome="check" className="h-8 w-8" />Está legível</Botao>
       </>}>
       <div className="flex min-h-0 w-full flex-1 items-center justify-center">
-        <img src={foto.url} alt={`Foto da ${lado} do documento`} className="max-h-full max-w-full rounded-2xl border-4 border-vinho shadow-cartao" />
+        <img src={foto.url} alt={`Foto da ${lado} do documento`} className="max-h-full max-w-full rounded-2xl border-4 border-azul shadow-cartao" />
       </div>
       <p className="text-center text-2xl font-bold">Dá para ler tudo com clareza?</p>
     </Tela>
@@ -130,7 +130,7 @@ export function Scanner({ lado, titulo, icone, dica, onFoto, onVoltar, onPular, 
         <div className="relative overflow-hidden rounded-3xl bg-black shadow-cartao" style={{ width: caixaVideo.w || '100%', height: caixaVideo.h || undefined, aspectRatio: caixaVideo.w ? undefined : aspecto }}>
           <video ref={ligar} autoPlay playsInline muted onLoadedMetadata={quandoPronto} onLoadedData={quandoPronto} className="h-full w-full object-cover" />
           {caixa && (
-            <div className="pointer-events-none absolute" style={{ ...caixa, boxShadow: '0 0 0 9999px rgba(30, 6, 12, 0.62)' }}>
+            <div className="pointer-events-none absolute" style={{ ...caixa, boxShadow: '0 0 0 9999px rgba(14, 20, 32, 0.62)' }}>
               <div className={`absolute inset-0 rounded-2xl border-4 transition-colors ${pronto ? 'border-emerald-400' : 'border-white/90'}`} />
               {['left-0 top-0 border-l-8 border-t-8 rounded-tl-2xl', 'right-0 top-0 border-r-8 border-t-8 rounded-tr-2xl', 'bottom-0 left-0 border-b-8 border-l-8 rounded-bl-2xl', 'bottom-0 right-0 border-b-8 border-r-8 rounded-br-2xl']
                 .map((c) => <span key={c} className={`absolute h-10 w-10 sm:h-12 sm:w-12 ${c} ${pronto ? 'border-emerald-400' : 'border-ouro'}`} />)}
@@ -143,8 +143,8 @@ export function Scanner({ lado, titulo, icone, dica, onFoto, onVoltar, onPular, 
             <Indicador ok={diag?.luz} nome="Luz" /><Indicador ok={diag?.foco} nome="Foco" /><Indicador ok={diag?.firme} nome="Firme" />
           </div>
         </div>
-        <p role="status" className={`text-center font-titulo text-2xl font-extrabold sm:text-3xl ${pronto ? 'text-emerald-800' : problemaCamera ? 'text-red-800' : 'text-vinho-escuro'}`}>{mensagem}</p>
-        <div className="h-3 w-full max-w-xl overflow-hidden rounded-full bg-vinho/15" aria-hidden="true">
+        <p role="status" className={`text-center font-titulo text-2xl font-extrabold sm:text-3xl ${pronto ? 'text-emerald-800' : problemaCamera ? 'text-red-800' : 'text-azul-escuro'}`}>{mensagem}</p>
+        <div className="h-3 w-full max-w-xl overflow-hidden rounded-full bg-azul/15" aria-hidden="true">
           <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${Math.min(100, (firmes / LIMITES.amostrasParaCapturar) * 100)}%` }} />
         </div>
         <p className="text-center text-xl font-medium text-tinta/75">{dica}</p>
