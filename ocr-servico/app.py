@@ -11,6 +11,7 @@ import logging
 import os
 import threading
 import time
+from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, Request
@@ -26,6 +27,19 @@ if not logging.getLogger().handlers:
 
 MAX_BYTES = int(os.environ.get("OCR_MAX_BYTES", 8 * 1024 * 1024))
 _vagas = threading.BoundedSemaphore(int(os.environ.get("OCR_MAX_CONCURRENT", 2)))
+# Quem chega com as vagas ocupadas espera a vez por até tantos segundos (só depois recebe 429). Fica abaixo do tempo
+# limite da API Java (OCR_TIMEOUT_SECONDS), que precisa cobrir a espera mais a própria leitura.
+ESPERA_SEGUNDOS = float(os.environ.get("OCR_ESPERA_SEGUNDOS", 45))
+# Ao ligar, carrega o motor de OCR em segundo plano (OCR_AQUECER=0 desliga).
+AQUECER = os.environ.get("OCR_AQUECER", "1") != "0"
+
+
+@asynccontextmanager
+async def _vida(_app: FastAPI):
+    if AQUECER:
+        leitura.aquecer_em_segundo_plano()
+    yield
+
 
 _docs = os.environ.get("OCR_DOCS") == "1"
 app = FastAPI(
@@ -34,6 +48,7 @@ app = FastAPI(
     docs_url="/docs" if _docs else None,
     redoc_url=None,
     openapi_url="/openapi.json" if _docs else None,
+    lifespan=_vida,
 )
 
 if not os.environ.get("OCR_API_KEY"):
@@ -83,9 +98,14 @@ async def _ler_corpo(request: Request):
     return b"".join(partes)
 
 
+def _executar(dados, motor):
+    return leitura.executar_com_fila(_vagas, ESPERA_SEGUNDOS, leitura.processar, dados, motor)
+
+
 @app.get("/health")
 def health():
-    return {"status": "UP", "motor": leitura.motor_padrao()}
+    """`aquecimento`: em_andamento enquanto o motor carrega (a primeira leitura espera), pronto quando acabou."""
+    return {"status": "UP", "motor": leitura.motor_padrao(), "aquecimento": leitura.estado_do_aquecimento()}
 
 
 @app.post("/ocr", dependencies=[Depends(exigir_chave)])
@@ -96,13 +116,9 @@ async def ocr(request: Request, motor: str = "auto"):
         raise ErroDeLeitura(415, "FORMATO_NAO_SUPORTADO", "Envie a imagem no corpo, com Content-Type image/jpeg ou image/png.")
     dados = await _ler_corpo(request)
 
-    if not _vagas.acquire(blocking=False):
-        raise ErroDeLeitura(429, "SERVICO_OCUPADO", "O serviço está processando outros documentos. Tente em instantes.")
     inicio = time.monotonic()
-    try:
-        resultado = await run_in_threadpool(leitura.processar, dados, motor)
-    finally:
-        _vagas.release()
+    # Espera a vez na fila (a leitura roda numa thread: não trava as outras rotas, como /health).
+    resultado = await run_in_threadpool(_executar, dados, motor)
 
     log.info(
         "ocr ok motor=%s tipo=%s revisao=%s bytes=%d ms=%d",

@@ -4,7 +4,8 @@
 
   Uso (na pasta do repositorio):
       .\iniciar-tudo.ps1                  # sobe tudo e abre o painel e o totem no navegador
-      .\iniciar-tudo.ps1 -Celular         # o totem fica acessivel para o celular (mesma rede Wi-Fi)
+      .\iniciar-tudo.ps1 -Celular         # o totem fica acessivel para o celular (mesma rede Wi-Fi), em HTTP
+      .\iniciar-tudo.ps1 -Https           # igual ao -Celular, mas em HTTPS: tablet e celular so abrem a camera em HTTPS (iniciar-tablet.bat)
       .\iniciar-tudo.ps1 -FalhasPms 2     # o PMS simulado falha 2 vezes antes de aceitar (mostra as tentativas)
       .\iniciar-tudo.ps1 -SemServicos     # so API e painel
       .\iniciar-tudo.ps1 -SemNavegador    # nao abre o navegador sozinho
@@ -15,11 +16,13 @@
 param(
     [switch]$SemServicos,
     [switch]$Celular,
+    [switch]$Https,
     [switch]$SemNavegador,
     [int]$FalhasPms = 0
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Https) { $Celular = $true }
 $raiz = $PSScriptRoot
 $envFile = Join-Path $raiz '.env'
 
@@ -117,7 +120,9 @@ function Esperar([string]$url, [int]$segundos) {
     $fim = (Get-Date).AddSeconds($segundos)
     while ((Get-Date) -lt $fim) {
         try {
-            if ((Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) { return $true }
+            # 'porta:NNNN' so espera a porta abrir (o totem em HTTPS usa certificado proprio e nao da para testar por HTTP).
+            if ($url -like 'porta:*') { if (Porta-Em-Uso ([int]$url.Substring(6))) { return $true } }
+            elseif ((Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) { return $true }
         } catch { }
         Start-Sleep -Seconds 2
     }
@@ -168,9 +173,19 @@ $totemOk = $false
 if (Test-Path $totem) {
     if (Test-Path (Join-Path $totem '.env')) {
         $extra = ''
+        $instalar = 'npm.cmd install'
+        $urlTotem = 'http://localhost:5174'
         if ($Celular) { $extra = ' -- --host' }
-        Subir 'Totem' 5174 $totem "npm.cmd install; npm.cmd run dev$extra"
-        $esperas += , @('Totem', 'http://localhost:5174', 180)
+        if ($Https) {
+            # A camera do navegador so abre em HTTPS ou localhost, e o tablet acessa pelo IP do computador.
+            # O totem passa a ser servido em HTTPS com certificado proprio (plugin instalado so para esta execucao).
+            $env:TOTEM_HTTPS = '1'
+            $instalar = 'npm.cmd install; npm.cmd install --no-save @vitejs/plugin-basic-ssl@1.2.0'
+            $urlTotem = 'porta:5174'
+        }
+        if ($Https -and (Porta-Em-Uso 5174)) { Write-Warning 'O totem ja estava rodando (em HTTP, sem camera no tablet). De dois cliques em parar.bat e rode iniciar-tablet.bat de novo.' }
+        Subir 'Totem' 5174 $totem "$instalar; npm.cmd run dev$extra"
+        $esperas += , @('Totem', $urlTotem, 180)
         $totemOk = $true
     } else {
         Write-Warning 'Totem nao iniciado: copie totem-fast-checkin\.env.example para .env e preencha o usuario Totem (crie-o no painel, em Usuarios).'
@@ -207,6 +222,27 @@ if ($falhou -notcontains 'API') {
     }
 }
 Write-Host ''
+# IPs do computador na rede local (Wi-Fi ou cabo), para o tablet abrir o totem. Ignora VPN e redes virtuais (Radmin VPN,
+# Hamachi, VirtualBox, VMware, Hyper-V, WSL...): o IP delas nao e alcancavel pelo tablet. So entram enderecos de rede
+# privada (192.168.x.x, 10.x.x.x, 172.16 a 172.31); VPNs como o Radmin usam 26.x.x.x. Os que tem gateway (saem pelo
+# roteador) vem primeiro.
+function Ips-Da-Rede-Local {
+    $virtual = 'Radmin|Hamachi|VPN|Virtual|VMware|VirtualBox|Hyper-V|vEthernet|WSL|Tailscale|ZeroTier|\bTAP\b|\bTUN\b|WireGuard|Bluetooth|Loopback|Npcap'
+    $achados = @()
+    try {
+        foreach ($c in Get-NetIPConfiguration) {
+            if ($c.NetAdapter.Status -ne 'Up' -or -not $c.IPv4Address) { continue }
+            if ("$($c.InterfaceAlias) $($c.InterfaceDescription)" -match $virtual) { continue }
+            foreach ($a in $c.IPv4Address) {
+                if ($a.IPAddress -match '^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)') {
+                    $achados += [pscustomobject]@{ Ip = $a.IPAddress; Gateway = [bool]$c.IPv4DefaultGateway }
+                }
+            }
+        }
+    } catch { }
+    return @($achados | Sort-Object -Property @{ Expression = 'Gateway'; Descending = $true } | ForEach-Object { $_.Ip })
+}
+
 if ($falhou.Count -eq 0) {
     Write-Host 'Tudo pronto.' -ForegroundColor Green
 } else {
@@ -216,9 +252,18 @@ Write-Host "Painel: http://localhost:5173   (login: $([Environment]::GetEnvironm
 if ($siteOk) { Write-Host 'Site:   http://localhost:5175   (o botao Sou cliente abre o painel)' }
 if ($totemOk) {
     Write-Host 'Totem:  http://localhost:5174'
-    if ($Celular) { Write-Host 'Celular: abra o endereco "Network" que aparece na janela Totem (celular e computador na mesma rede).' }
+    if ($Https) {
+        $ips = @(Ips-Da-Rede-Local)
+        $ip = if ($ips.Count -gt 0) { $ips[0] } else { 'IP-DO-COMPUTADOR' }
+        Write-Host "Tablet: abra https://${ip}:5174  (tablet e computador na mesma rede Wi-Fi)" -ForegroundColor Cyan
+        if ($ips.Count -gt 1) { Write-Host ('        Se nao abrir, tente outro endereco deste computador: ' + (($ips | Select-Object -Skip 1 | ForEach-Object { "https://${_}:5174" }) -join '   ')) }
+        if ($ips.Count -eq 0) { Write-Host '        Nao achei o IP da rede local. Abra o prompt, rode ipconfig e use o "Endereco IPv4" do Wi-Fi no lugar de IP-DO-COMPUTADOR.' -ForegroundColor Yellow }
+        Write-Host '        O navegador avisa que a conexao nao e privada (certificado proprio): toque em Avancado e Continuar. E normal.'
+        Write-Host '        Se o Windows perguntar sobre o Firewall (Node.js), permita em redes Privadas.'
+    }
+    elseif ($Celular) { Write-Host 'Celular: abra o endereco "Network" que aparece na janela Totem (celular e computador na mesma rede). Em HTTP a camera nao abre: use iniciar-tablet.bat.' }
 }
-Write-Host 'Dica: a primeira leitura de documento e a primeira comparacao facial sao lentas (carregam o modelo). Faca uma antes de gravar.'
+Write-Host 'Dica: o servico facial aquece o modelo ao ligar (1 a 2 minutos; a janela Servico Facial mostra "facial aquecido"). A primeira leitura de documento tambem e lenta. Faca uma antes de gravar.'
 
 if (-not $SemNavegador -and $falhou.Count -eq 0) {
     Start-Process 'http://localhost:5173'

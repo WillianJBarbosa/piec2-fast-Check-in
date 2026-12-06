@@ -51,7 +51,7 @@ Se a API estiver em outra porta, mude o destino do proxy em `vite.config.js`.
 - Hóspedes: listar, buscar, cadastrar (com consentimento obrigatório) e excluir.
 - Estadias: criar e excluir.
 - Fichas FNRH: fila **Para revisar** (marcadas pela leitura do documento), confirmar pelo endpoint `/confirm`, criar e excluir. A lista se atualiza a cada 10 s (pausa com a aba escondida), então os check-ins do totem aparecem sozinhos.
-- **Resultado do rosto (M17):** a tabela de fichas tem a coluna **Rosto** (Compatível, Revisar ou Diferente, ou "Não verificado"). Em Revisar ou Diferente, o recepcionista confere o hóspede pessoalmente e usa **Confirmar rosto**. Confirmar a ficha avisa quando o rosto ainda não foi conferido. O painel não captura nem envia fotos: o documento e a selfie são do totem, e a API guarda só o resultado.
+- **Resultado do rosto (M17):** a tabela de fichas tem a coluna **Rosto** (Compatível, Revisar ou Diferente). Numa ficha **pendente** sem resultado aparece "Sem comparação: conferir pessoalmente" (o hóspede não aceitou a biometria, ou o serviço facial não conseguiu comparar a tempo, como quando estava ocupado ou desligado: a recepção confere o rosto no balcão). Numa ficha já confirmada sem resultado, "Não verificado". Em Revisar ou Diferente, o recepcionista confere o hóspede pessoalmente e usa **Confirmar rosto**. Confirmar a ficha avisa quando o rosto ainda não foi conferido. O painel não captura nem envia fotos: o documento e a selfie são do totem, e a API guarda só o resultado.
 - Administrador: tela **Usuários** (crie um usuário com o perfil **Totem** para o autoatendimento) e tela **Auditoria** (quem leu ou alterou dados pessoais, e rodar a retenção).
 - Hotéis: listar; administradores adicionam e excluem.
 

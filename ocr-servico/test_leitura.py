@@ -5,6 +5,8 @@ Os testes que leem de verdade precisam do Tesseract com o idioma português.
 """
 import io
 import re
+import threading
+import time
 import unicodedata
 import unittest
 from unittest import mock
@@ -115,6 +117,183 @@ class LeituraRealTest(unittest.TestCase):
         self.assertNotIn("linhas", r)
         self.assertNotIn(normalizar(pessoa["pai"]), normalizar(str(r)))
         self.assertNotIn(normalizar(pessoa["mae"]), normalizar(str(r)))
+
+
+class DepuracaoTest(unittest.TestCase):
+    """O arquivo com as linhas do OCR só existe quando a pessoa pede (DEPURAR.txt) e nunca derruba a leitura."""
+
+    def test_sem_o_arquivo_depurar_nada_e_gravado(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.object(leitura, "_AMOSTRAS", Path(pasta)):
+            leitura._guardar_linhas_para_depuracao(["NOME", "MARIA FICTICIA"])
+            self.assertEqual(list(Path(pasta).iterdir()), [])
+
+    def test_com_o_arquivo_depurar_grava_as_linhas_lidas(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.object(leitura, "_AMOSTRAS", Path(pasta)):
+            (Path(pasta) / "DEPURAR.txt").write_text("")
+            leitura._guardar_linhas_para_depuracao(["NOME", "MARIA FICTICIA"])
+            self.assertEqual((Path(pasta) / "ultima-leitura.txt").read_text(encoding="utf-8"), "NOME\nMARIA FICTICIA\n")
+
+    def test_pasta_inexistente_nao_derruba_a_leitura(self):
+        from pathlib import Path
+        with mock.patch.object(leitura, "_AMOSTRAS", Path("/pasta/que/nao/existe")):
+            leitura._guardar_linhas_para_depuracao(["NOME"])  # não levanta erro
+
+
+class CapturaParaDepuracaoTest(unittest.TestCase):
+    """Com o DEPURAR.txt a imagem exata que chegou, os campos e as linhas ficam em amostras/capturas/ para repetir a leitura."""
+
+    RESULTADO = {"campos": {"nome": {"valor": "MARIA FICTICIA", "origem": "rotulo"},
+                            "cpf": {"valor": "11144477735", "origem": "rotulo"}}}
+
+    def _com_depurar(self, pasta, ligado=True):
+        from pathlib import Path
+        if ligado:
+            (Path(pasta) / "DEPURAR.txt").write_text("")
+        return mock.patch.object(leitura, "_AMOSTRAS", Path(pasta))
+
+    def test_sem_o_arquivo_depurar_nada_e_gravado(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as pasta, self._com_depurar(pasta, ligado=False):
+            leitura._guardar_captura_para_depuracao(b"\xff\xd8\xff...", ["NOME"], self.RESULTADO, {})
+            self.assertEqual(list(Path(pasta).iterdir()), [])
+
+    def test_grava_imagem_campos_e_linhas_lado_a_lado(self):
+        import tempfile
+        from pathlib import Path
+        imagem = b"\xff\xd8\xff" + b"x" * 2048
+        with tempfile.TemporaryDirectory() as pasta, self._com_depurar(pasta):
+            leitura._guardar_captura_para_depuracao(imagem, ["NOME", "MARIA FICTICIA"], self.RESULTADO,
+                                                    {"preparo_ms": 1200, "leitura_ms": 18000})
+            capturas = Path(pasta) / "capturas"
+            jpgs, txts = sorted(capturas.glob("*.jpg")), sorted(capturas.glob("*.txt"))
+            self.assertEqual((len(jpgs), len(txts)), (1, 1))
+            self.assertEqual(jpgs[0].stem, txts[0].stem)
+            self.assertEqual(jpgs[0].read_bytes(), imagem)
+            texto = txts[0].read_text(encoding="utf-8")
+            for esperado in ("nome            : MARIA FICTICIA", "(rotulo)", "11144477735", "001| NOME", "002| MARIA FICTICIA",
+                             "preparo 1200 ms, leitura 18000 ms", "linhas (2):"):
+                self.assertIn(esperado, texto)
+
+    def test_guarda_so_as_ultimas(self):
+        import tempfile
+        from pathlib import Path
+        nomes = [f"2026-01-01_00000{n}_000" for n in range(1, 6)]
+        with tempfile.TemporaryDirectory() as pasta, self._com_depurar(pasta), \
+                mock.patch.object(leitura, "_MANTER_CAPTURAS", 3), \
+                mock.patch.object(leitura, "_nome_da_captura", side_effect=nomes):
+            for _ in nomes:
+                leitura._guardar_captura_para_depuracao(b"\x89PNG\r\n\x1a\n", ["NOME"], self.RESULTADO, {})
+            restantes = sorted(p.name for p in (Path(pasta) / "capturas").iterdir())
+            self.assertEqual(restantes, [f"{n}.{e}" for n in nomes[2:] for e in ("png", "txt")])
+
+    def test_pasta_inexistente_ou_sem_permissao_nao_derruba_a_leitura(self):
+        import tempfile
+        from pathlib import Path
+        with mock.patch.object(leitura, "_AMOSTRAS", Path("/pasta/que/nao/existe")):
+            leitura._guardar_captura_para_depuracao(b"\xff\xd8\xff", ["NOME"], self.RESULTADO, {})
+        with tempfile.TemporaryDirectory() as pasta, self._com_depurar(pasta), \
+                mock.patch.object(Path, "mkdir", side_effect=PermissionError("sem permissao")):
+            leitura._guardar_captura_para_depuracao(b"\xff\xd8\xff", ["NOME"], self.RESULTADO, {})  # não levanta erro
+
+    def test_processar_grava_a_captura_quando_o_depurar_esta_ligado(self):
+        import tempfile
+        from pathlib import Path
+        imagem = b"\xff\xd8\xff" + b"y" * 64
+        linhas = ["NOME", "MARIA FICTICIA DA SILVA", "CPF 111.444.777-35"]
+        with tempfile.TemporaryDirectory() as pasta, self._com_depurar(pasta), \
+                mock.patch.object(leitura, "_conferir_tamanho_em_pixels"), \
+                mock.patch.object(leitura.ocr_motor, "decodificar", return_value=mock.MagicMock(shape=(10, 10, 3))), \
+                mock.patch.object(leitura.ocr_motor, "escolher_motor", return_value="easyocr"), \
+                mock.patch.object(leitura.ocr_motor, "disponivel", return_value=True), \
+                mock.patch.object(leitura.ocr_motor, "ler_linhas_de_imagem", return_value=(linhas, "easyocr")):
+            leitura.processar(imagem)
+            capturas = Path(pasta) / "capturas"
+            self.assertEqual(len(list(capturas.glob("*.jpg"))), 1)
+            self.assertIn("MARIA FICTICIA DA SILVA", next(capturas.glob("*.txt")).read_text(encoding="utf-8"))
+
+
+class FilaTest(unittest.TestCase):
+    """Quem chega com a vaga ocupada espera a vez em vez de ser recusado na hora."""
+
+    def test_roda_na_hora_quando_ha_vaga(self):
+        vagas = threading.BoundedSemaphore(1)
+        self.assertEqual(leitura.executar_com_fila(vagas, 0, lambda a, b: a + b, 2, 3), 5)
+        self.assertTrue(vagas.acquire(blocking=False))  # a vaga foi devolvida
+
+    def test_espera_a_vaga_liberar(self):
+        vagas = threading.BoundedSemaphore(1)
+        vagas.acquire()
+        threading.Timer(0.3, vagas.release).start()
+        inicio = time.monotonic()
+        self.assertEqual(leitura.executar_com_fila(vagas, 5, lambda: "ok"), "ok")
+        self.assertGreaterEqual(time.monotonic() - inicio, 0.25)
+        self.assertTrue(vagas.acquire(blocking=False))
+
+    def test_recusa_com_429_depois_de_esperar_o_limite(self):
+        vagas = threading.BoundedSemaphore(1)
+        vagas.acquire()
+        with self.assertRaises(leitura.ErroDeLeitura) as contexto:
+            leitura.executar_com_fila(vagas, 0.2, lambda: "nunca")
+        self.assertEqual((contexto.exception.status, contexto.exception.codigo), (429, "SERVICO_OCUPADO"))
+
+    def test_devolve_a_vaga_quando_a_funcao_falha(self):
+        vagas = threading.BoundedSemaphore(1)
+
+        def falha():
+            raise RuntimeError("x")
+
+        for _ in range(3):
+            with self.assertRaises(RuntimeError):
+                leitura.executar_com_fila(vagas, 0, falha)
+        self.assertTrue(vagas.acquire(blocking=False))
+
+
+class AquecimentoTest(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(setattr, leitura, "_estado_do_aquecimento", "nao_iniciado")
+        leitura._estado_do_aquecimento = "nao_iniciado"
+
+    def test_aquece_o_motor_pedido(self):
+        pedidos = []
+        leitura.aquecer("easyocr", carregador=lambda motor: pedidos.append(motor) or motor)
+        self.assertEqual(pedidos, ["easyocr"])
+        self.assertEqual(leitura.estado_do_aquecimento(), "pronto")
+
+    def test_falha_no_aquecimento_nao_derruba_o_servico(self):
+        def quebra(_motor):
+            raise OSError("sem rede")
+
+        leitura.aquecer(carregador=quebra)  # não levanta
+        self.assertEqual(leitura.estado_do_aquecimento(), "falhou")
+
+    def test_em_segundo_plano_devolve_na_hora_e_termina_depois(self):
+        liberar = threading.Event()
+        inicio = time.monotonic()
+        fio = leitura.aquecer_em_segundo_plano(carregador=lambda m: liberar.wait(5) or m)
+        self.assertLess(time.monotonic() - inicio, 0.5)
+        self.assertEqual(leitura.estado_do_aquecimento(), "em_andamento")
+        liberar.set()
+        fio.join(5)
+        self.assertEqual(leitura.estado_do_aquecimento(), "pronto")
+
+
+class TemposDaLeituraTest(unittest.TestCase):
+    @unittest.skipUnless(TESSERACT, "precisa do Tesseract com o idioma português")
+    def test_registra_o_tempo_de_cada_etapa_sem_dados_do_documento(self):
+        pessoa = gerador.PESSOAS[1]
+        dados = em_bytes(gerador.cnh_nova(pessoa, None))
+        with self.assertLogs("ocr", level="INFO") as registro:
+            leitura.processar(dados, "tesseract")
+        linha = next(l for l in registro.output if "ocr etapas" in l)
+        for chave in ("preparo_ms=", "leitura_ms=", "extracao_ms=", "largura=", "altura="):
+            self.assertIn(chave, linha)
+        for dado in (pessoa["nome"], pessoa["cpf"], pessoa["registro"], pessoa["nasc"]):
+            self.assertNotIn(dado, linha)
 
 
 if __name__ == "__main__":
