@@ -10,7 +10,8 @@ async function pedir(url, opcoes, limiteMs = 20000) {
   try {
     return await fetch(url, { ...opcoes, signal: ctl.signal });
   } catch (e) {
-    throw Object.assign(new Error(e?.name === 'AbortError' ? DEMOROU : SEM_REDE), { status: 0 });
+    const demorou = e?.name === 'AbortError';
+    throw Object.assign(new Error(demorou ? DEMOROU : SEM_REDE), { status: 0, demorou });
   } finally { clearTimeout(t); }
 }
 
@@ -37,11 +38,13 @@ async function autenticado(url, { headers = {}, ...resto }, limiteMs) {
   return r;
 }
 
-export async function api(path, { method = 'GET', body } = {}) {
+// `limite` (ms) é o tempo máximo de espera. A comparação do rosto passa um limite maior: na primeira vez do dia o
+// serviço facial carrega o modelo e demora bem mais que um pedido comum.
+export async function api(path, { method = 'GET', body, limite } = {}) {
   const r = await autenticado('/api/v1' + path, {
     method, headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
-  });
+  }, limite);
   const texto = await r.text();
   let corpo = null;
   try { corpo = texto ? JSON.parse(texto) : null; } catch { /* sem JSON */ }
@@ -80,3 +83,15 @@ export const paraBase64 = (blob) => new Promise((ok, falha) => {
   r.onerror = () => falha(new Error('Não foi possível ler a imagem.'));
   r.readAsDataURL(blob);
 });
+
+// Texto curto para a recepção quando a comparação do rosto não deu. As mensagens da API falam com o hóspede
+// ("Tente de novo"); aqui o leitor é o atendente, então dizemos o que aconteceu e o que fazer.
+export function resumoDaFalhaDoRosto(e) {
+  const m = String(e?.message ?? '').toLowerCase();
+  if (e?.status === 413 || e?.status === 422) return e?.message || 'a foto do rosto não pôde ser lida';
+  if (m.includes('ocupado')) return 'o serviço facial estava ocupado com outras comparações';
+  if (m.includes('falar com o sistema')) return 'o totem não conseguiu falar com a API do hotel';
+  if (e?.demorou || e?.status === 504 || m.includes('demor')) return 'o serviço facial demorou demais para responder';
+  if (e?.status === 503 || m.includes('não está disponível')) return 'o serviço facial não está respondendo (desligado ou iniciando)';
+  return e?.message || 'falha desconhecida';
+}
