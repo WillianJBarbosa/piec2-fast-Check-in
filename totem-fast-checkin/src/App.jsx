@@ -57,6 +57,17 @@ export default function App() {
   const soltarFotos = () => { if (urls.current) { Object.values(urls.current).forEach((u) => u && URL.revokeObjectURL(u)); urls.current = null; } setFotosUrl(null); };
   const recomecar = () => { soltarFotos(); execucao.current++; setFaceOk(false); setFnrhId(null); setConfirmada(false); setEtapa('inicio'); setAceito(false); setFrente(null); setVerso(null); setSelfie(null); setMovimento(null); setDados(VAZIO); setMotivos([]); setNoites(1); setErro(''); setAjuda(false); setAssistido(false); estadia.current = null; leitura.current = null; setGuestId(null); setOriginal(''); setManual(false); setRevisar(false); setFalha(''); setFaltou([]); setAviso(null); rosto.current = null; setRostoFalha(''); };
 
+  // Na conferência, o hóspede viu que a leitura saiu errada e quer refazer tudo: volta às fotos do documento, sem repetir o aceite
+  // nem as noites (a estadia criada é reaproveitada). As fotos e o que foi lido são descartados da memória. A ficha pendente que a
+  // leitura anterior gravou fica na API, como quando o totem volta ao início sem concluir: o totem não tem permissão de apagá-la.
+  const lerDeNovo = () => {
+    soltarFotos(); execucao.current++; rosto.current = null; leitura.current = null;
+    setFrente(null); setVerso(null); setSelfie(null); setMovimento(null);
+    setDados(VAZIO); setOriginal(''); setMotivos([]); setRevisar(false); setManual(false); setFaltou([]); setErro(''); setFalha('');
+    setGuestId(null); setFnrhId(null); setConfirmada(false); setRostoFalha('');
+    setEtapa('frente');
+  };
+
   // Sem toque por 60 s: avisa ("Você ainda está aí?") e, 30 s depois, volta ao início e apaga fotos e dados da memória.
   // Não conta enquanto o sistema lê o documento ('ler') nem na tela final, que tem tempo próprio.
   useEffect(() => {
@@ -339,7 +350,7 @@ export default function App() {
   );
 
   else if (etapa === 'conferir') tela = (
-    <Conferir dados={dados} setDados={setDados} fotos={fotosUrl} manual={manual} faltou={faltou} revisar={revisar} motivos={motivos} erro={erro} ocupado={ocupado} aoEnviar={enviar} />
+    <Conferir dados={dados} setDados={setDados} fotos={fotosUrl} manual={manual} faltou={faltou} revisar={revisar} motivos={motivos} erro={erro} ocupado={ocupado} aoEnviar={enviar} aoLerDeNovo={lerDeNovo} />
   );
 
   else if (etapa === 'fim') tela = (
