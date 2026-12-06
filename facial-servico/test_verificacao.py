@@ -4,6 +4,8 @@ Rode com:  python -m unittest -v test_verificacao
 """
 import base64
 import io
+import threading
+import time
 import unittest
 
 from PIL import Image
@@ -215,6 +217,186 @@ class ProvaDeVidaTest(unittest.TestCase):
         self.assertEqual(len(vida.chamadas), 1)
         self.assertIsInstance(vida.chamadas[0][0], bytes)
         self.assertIsInstance(vida.chamadas[0][1], bytes)
+
+
+class FilaTest(unittest.TestCase):
+    """Uma comparação por vez: quem chega com a vaga ocupada espera a vez em vez de ser recusado na hora."""
+
+    def test_roda_na_hora_quando_ha_vaga(self):
+        vagas = threading.BoundedSemaphore(1)
+        self.assertEqual(verificacao.executar_com_fila(vagas, 0, lambda a, b: a + b, 2, 3), 5)
+        self.assertTrue(vagas.acquire(blocking=False))  # a vaga foi devolvida
+
+    def test_espera_a_vaga_liberar(self):
+        vagas = threading.BoundedSemaphore(1)
+        vagas.acquire()
+        threading.Timer(0.3, vagas.release).start()
+        inicio = time.monotonic()
+        self.assertEqual(verificacao.executar_com_fila(vagas, 5, lambda: "ok"), "ok")
+        self.assertGreaterEqual(time.monotonic() - inicio, 0.25)
+        self.assertTrue(vagas.acquire(blocking=False))
+
+    def test_recusa_com_429_depois_de_esperar_o_limite(self):
+        vagas = threading.BoundedSemaphore(1)
+        vagas.acquire()
+        inicio = time.monotonic()
+        with self.assertRaises(ErroDeVerificacao) as contexto:
+            verificacao.executar_com_fila(vagas, 0.2, lambda: "nunca")
+        self.assertEqual((contexto.exception.status, contexto.exception.codigo), (429, "SERVICO_OCUPADO"))
+        self.assertGreaterEqual(time.monotonic() - inicio, 0.15)
+
+    def test_espera_zero_recusa_de_imediato(self):
+        vagas = threading.BoundedSemaphore(1)
+        vagas.acquire()
+        inicio = time.monotonic()
+        with self.assertRaises(ErroDeVerificacao) as contexto:
+            verificacao.executar_com_fila(vagas, 0, lambda: "nunca")
+        self.assertEqual(contexto.exception.status, 429)
+        self.assertLess(time.monotonic() - inicio, 0.2)
+
+    def test_devolve_a_vaga_quando_a_funcao_falha(self):
+        vagas = threading.BoundedSemaphore(1)
+        for _ in range(3):
+            with self.assertRaises(RuntimeError):
+                verificacao.executar_com_fila(vagas, 0, self._falha)
+        self.assertTrue(vagas.acquire(blocking=False))
+
+    @staticmethod
+    def _falha():
+        raise RuntimeError("x")
+
+    def test_duas_comparacoes_nao_rodam_ao_mesmo_tempo(self):
+        vagas = threading.BoundedSemaphore(1)
+        agora, maximo, trava = [0], [0], threading.Lock()
+
+        def trabalho():
+            with trava:
+                agora[0] += 1
+                maximo[0] = max(maximo[0], agora[0])
+            time.sleep(0.05)
+            with trava:
+                agora[0] -= 1
+
+        fios = [threading.Thread(target=verificacao.executar_com_fila, args=(vagas, 5, trabalho)) for _ in range(4)]
+        for f in fios:
+            f.start()
+        for f in fios:
+            f.join()
+        self.assertEqual(maximo[0], 1)
+
+
+class AquecimentoTest(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(setattr, verificacao, "_estado_do_aquecimento", "nao_iniciado")
+        verificacao._estado_do_aquecimento = "nao_iniciado"
+
+    def test_aquece_com_o_modelo_e_o_detector_configurados(self):
+        vagas = threading.BoundedSemaphore(1)
+        chamadas = []
+        verificacao.aquecer(vagas, modelo="M", detector="D", carregador=lambda m, d: chamadas.append((m, d)))
+        self.assertEqual(chamadas, [("M", "D")])
+        self.assertEqual(verificacao.estado_do_aquecimento(), "pronto")
+        self.assertTrue(vagas.acquire(blocking=False))
+
+    def test_usa_o_modelo_e_o_detector_padrao(self):
+        chamadas = []
+        verificacao.aquecer(threading.BoundedSemaphore(1), carregador=lambda m, d: chamadas.append((m, d)))
+        self.assertEqual(chamadas, [(verificacao.MODELO, verificacao.DETECTOR)])
+
+    def test_falha_no_aquecimento_nao_derruba_o_servico(self):
+        vagas = threading.BoundedSemaphore(1)
+
+        def quebra(_m, _d):
+            raise OSError("sem rede")
+
+        verificacao.aquecer(vagas, carregador=quebra)  # não levanta
+        self.assertEqual(verificacao.estado_do_aquecimento(), "falhou")
+        self.assertTrue(vagas.acquire(blocking=False))
+
+    def test_comparacao_que_chega_durante_o_aquecimento_espera(self):
+        vagas = threading.BoundedSemaphore(1)
+        carregando, liberar = threading.Event(), threading.Event()
+
+        def devagar(_m, _d):
+            carregando.set()
+            liberar.wait(5)
+
+        fio = verificacao.aquecer_em_segundo_plano(vagas, carregador=devagar)
+        self.assertTrue(carregando.wait(5))
+        self.assertEqual(verificacao.estado_do_aquecimento(), "em_andamento")
+
+        resultado = []
+        espera = threading.Thread(
+            target=lambda: resultado.append(verificacao.executar_com_fila(vagas, 5, lambda: "comparou")))
+        espera.start()
+        time.sleep(0.2)
+        self.assertEqual(resultado, [])  # ainda esperando o modelo carregar
+        liberar.set()
+        fio.join(5)
+        espera.join(5)
+        self.assertEqual(resultado, ["comparou"])
+        self.assertEqual(verificacao.estado_do_aquecimento(), "pronto")
+
+    def test_em_segundo_plano_devolve_na_hora(self):
+        vagas = threading.BoundedSemaphore(1)
+        liberar = threading.Event()
+        inicio = time.monotonic()
+        fio = verificacao.aquecer_em_segundo_plano(vagas, carregador=lambda m, d: liberar.wait(5))
+        self.assertLess(time.monotonic() - inicio, 0.5)
+        self.assertEqual(verificacao.estado_do_aquecimento(), "em_andamento")
+        liberar.set()
+        fio.join(5)
+
+
+class CacheDaVerificacaoTest(unittest.TestCase):
+    def test_comparacao_e_prova_de_vida_rodam_dentro_do_mesmo_cache(self):
+        vistos = []
+
+        def comparador(documento, selfie, modelo=None, detector=None):
+            vistos.append(comparar_rosto._cache_de_rostos.get())
+            return {"modelo": modelo, "detector": detector, "metrica": "cosine", "resultado": "compativel"}
+
+        def avaliador(selfie, movimento, detector, comparar):
+            comparar(selfie, movimento)
+            vistos.append(comparar_rosto._cache_de_rostos.get())
+            return {"confirmada": True, "motivo": None}
+
+        dados = {**corpo(), "movimento": imagem_b64()}
+        verificacao.verificar(dados, LIMITE, comparador=comparador, avaliador_vida=avaliador)
+        self.assertEqual(len(vistos), 3)
+        self.assertTrue(all(v is not None for v in vistos))
+        self.assertTrue(all(v is vistos[0] for v in vistos))  # o mesmo cache nas três chamadas
+        self.assertIsNone(comparar_rosto._cache_de_rostos.get())  # descartado ao terminar
+
+    def test_o_cache_e_descartado_mesmo_quando_a_verificacao_falha(self):
+        def quebra(*_a, **_k):
+            raise ValueError("ilegível")
+
+        with self.assertRaises(ErroDeVerificacao):
+            verificacao.verificar(corpo(), LIMITE, comparador=quebra)
+        self.assertIsNone(comparar_rosto._cache_de_rostos.get())
+
+
+class TemposDaVerificacaoTest(unittest.TestCase):
+    def test_registra_o_tempo_de_cada_etapa_sem_dados_pessoais(self):
+        def comparador(documento, selfie, modelo=None, detector=None):
+            return {"modelo": modelo, "detector": detector, "metrica": "cosine", "resultado": "compativel"}
+
+        def avaliador(selfie, movimento, detector, comparar):
+            return {"confirmada": True, "motivo": None}
+
+        dados = {**corpo(), "movimento": imagem_b64()}
+        with self.assertLogs("facial", level="INFO") as registro:
+            verificacao.verificar(dados, LIMITE, comparador=comparador, avaliador_vida=avaliador)
+            verificacao.verificar(corpo(), LIMITE, comparador=comparador)
+        linhas = [l for l in registro.output if "facial etapas" in l]
+        self.assertEqual(len(linhas), 2)
+        for linha in linhas:
+            for chave in ("comparacao_ms=", "vida_ms=", "detector=", "modelo="):
+                self.assertIn(chave, linha)
+        self.assertNotIn("vida_ms=-", linhas[0])  # com movimento mede a prova de vida
+        self.assertIn("vida_ms=-", linhas[1])     # sem movimento não há prova de vida
+        self.assertNotIn(imagem_b64(), "\n".join(registro.output))
 
 
 if __name__ == "__main__":

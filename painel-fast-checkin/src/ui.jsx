@@ -44,7 +44,13 @@ export const ROSTO = {
   DIFERENTE: ['Diferente', 'vermelho'],
 };
 export const Rosto = ({ f }) => {
-  if (!f.facialResult) return <span className="text-xs text-ardosia/70">Não verificado</span>;
+  if (!f.facialResult) {
+    // Sem resultado: o hóspede não aceitou a biometria, ou a comparação não terminou (serviço facial desligado ou ocupado).
+    // Nos dois casos quem confere o rosto é a recepção, pessoalmente.
+    return f.status === 'PENDING'
+      ? <span className="text-xs font-medium text-ardosia">Sem comparação: conferir pessoalmente</span>
+      : <span className="text-xs text-ardosia/70">Não verificado</span>;
+  }
   const [nome, tom] = ROSTO[f.facialResult] ?? [f.facialResult, 'cinza'];
   return (
     <span className="grid gap-1">

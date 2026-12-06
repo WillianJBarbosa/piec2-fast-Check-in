@@ -44,17 +44,22 @@ def medir_pose(imagem_bytes, detector):
     """Pose do maior rosto da imagem (usa o DeepFace, importado só aqui)."""
     import cv2
     import numpy as np
-    from deepface import DeepFace
-
-    from comparar_rosto import RostoNaoDetectado
+    from comparar_rosto import RostoNaoDetectado, achar_rostos, detector_reserva
 
     img = cv2.imdecode(np.frombuffer(imagem_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         raise ValueError("Não consegui abrir a imagem enviada.")
     try:
-        rostos = DeepFace.extract_faces(img_path=img, detector_backend=detector, enforce_detection=True, align=False)
+        # Mesma detecção da comparação principal: dentro de comparar_rosto.cache_de_deteccoes() não se repete.
+        rostos = achar_rostos(img, detector)
     except ValueError:
-        raise RostoNaoDetectado("foto da prova de vida") from None
+        reserva = detector_reserva(detector)  # o detector rápido não achou: tenta o de reserva (se houver)
+        if reserva is None:
+            raise RostoNaoDetectado("foto da prova de vida") from None
+        try:
+            rostos = achar_rostos(img, reserva)
+        except ValueError:
+            raise RostoNaoDetectado("foto da prova de vida") from None
     maior = max(rostos, key=lambda r: r["facial_area"]["w"] * r["facial_area"]["h"])["facial_area"]
     return pose_de(maior)
 
