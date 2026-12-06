@@ -12,10 +12,13 @@ export const cliente = {
   href: import.meta.env?.VITE_URL_PAINEL || 'http://localhost:5173',
 };
 
+// Botão "Criar conta": começa o cadastro (conta, plano, pagamento) e dá acesso ao painel.
+export const conta = { rotulo: 'Criar conta', href: '/cadastro' };
+
 export const menu = [
   { rotulo: 'Início', href: '/', rotas: ['/'] },
   { rotulo: 'Sobre nós', href: '/#sobre' },
-  { rotulo: 'Serviços e planos', href: '/planos', rotas: ['/planos', '/pagamento'] },
+  { rotulo: 'Serviços e planos', href: '/planos', rotas: ['/planos', '/pagamento', '/cadastro'] },
   { rotulo: 'Contato', href: '#contato' },
 ];
 
@@ -114,6 +117,15 @@ export const planos = {
   ],
 };
 
+export const cadastro = {
+  titulo: 'Crie a sua conta',
+  subtitulo: 'Cadastre-se para acessar o painel da recepção do seu hotel. Depois você escolhe o plano e faz o pagamento.',
+  aceite: 'Concordo que o Fast Check-In use estes dados para criar e gerenciar a minha conta (LGPD).',
+  botao: 'Continuar para os planos',
+  botaoPagamento: 'Continuar para o pagamento',
+  jaTenho: 'Já tem uma conta',
+};
+
 export const pagamento = {
   titulo: 'Pagamento com cartão',
   aviso:
@@ -121,6 +133,12 @@ export const pagamento = {
   botaoTeste: 'Usar cartão de teste',
   botaoPagar: 'Simular pagamento',
   semPlano: 'Escolha um plano para continuar.',
-  concluidoTitulo: 'Simulação concluída',
+  semConta: 'Antes de pagar, crie a sua conta: é com ela que você vai entrar no painel.',
+  criarConta: 'Criar conta',
+  criandoConta: 'Criando a sua conta…',
+  concluidoTitulo: 'Conta criada!',
   concluidoTexto: 'Nenhuma cobrança foi feita e nenhum dado do cartão foi enviado ou guardado.',
+  concluidoPainel: 'Agora é só entrar no painel com o usuário e a senha que você cadastrou.',
+  entrarPainel: 'Entrar no painel',
+  corrigirCadastro: 'Corrigir o cadastro',
 };

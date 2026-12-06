@@ -16,7 +16,7 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * Regras de acesso: sem token a API responde 401; com o perfil errado, 403.
  * A ordem das regras importa: vale a primeira que combina.
- * Somente /api/v1/health e o login são públicos.
+ * Somente /api/v1/health, o login e o cadastro pelo site (/api/v1/auth/signup) são públicos.
  */
 @Configuration
 @EnableWebSecurity
@@ -28,7 +28,7 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/api/v1/health", "/api/v1/auth/login").permitAll()
+                        .requestMatchers("/api/v1/health", "/api/v1/auth/login", "/api/v1/auth/signup").permitAll()
                         .requestMatchers("/api/v1/users/**", "/api/v1/audit/**", "/api/v1/privacy/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/hotels/**").hasAnyRole("ADMIN", "RECEPCIONISTA", "TOTEM")
                         .requestMatchers("/api/v1/hotels/**").hasRole("ADMIN")

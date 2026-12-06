@@ -5,6 +5,7 @@ import br.com.fastcheckin.domain.consent.ConsentRequiredException;
 import br.com.fastcheckin.domain.facial.FacialException;
 import br.com.fastcheckin.domain.ocr.OcrException;
 import br.com.fastcheckin.domain.pms.PmsException;
+import br.com.fastcheckin.domain.user.SignupException;
 import br.com.fastcheckin.security.InvalidCredentialsException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.CacheControl;
@@ -72,6 +73,11 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handlePms(PmsException exception) {
         return build(HttpStatus.valueOf(exception.getStatus()), exception.getMessage(),
                 List.of("codigo: " + exception.getCode()));
+    }
+
+    @ExceptionHandler(SignupException.class)
+    public ResponseEntity<ApiError> handleSignup(SignupException exception) {
+        return build(HttpStatus.valueOf(exception.getStatus()), exception.getMessage(), List.of());
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)

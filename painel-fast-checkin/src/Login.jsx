@@ -80,6 +80,10 @@ export function Login({ onLogin }) {
           <button disabled={carregando} className="rounded-lg bg-ardosia px-4 py-3 font-bold text-white transition hover:bg-ardosia-escuro focus:outline-none focus-visible:ring-4 focus-visible:ring-ouro/40 disabled:opacity-60">
             {carregando ? 'Entrando…' : 'Entrar'}
           </button>
+          <p className="text-center text-sm text-ardosia/80">
+            Ainda não tem conta?{' '}
+            <a href={`${URL_SITE}/cadastro`} className="font-medium text-ardosia underline underline-offset-4">Criar conta</a>
+          </p>
         </form>
       </div>
     </div>

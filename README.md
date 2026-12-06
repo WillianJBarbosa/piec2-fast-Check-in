@@ -171,6 +171,21 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/users -Headers 
 
 `DELETE /api/v1/users/{id}` desativa o usuário (ele deixa de conseguir entrar). O token vale 60 minutos (`JWT_TTL_MINUTES`). Guarde o `JWT_SECRET` com o mesmo cuidado da chave de criptografia: se ele mudar, os tokens antigos deixam de valer.
 
+### Cadastro pelo site (M21)
+
+O site (`site-fast-checkin`) tem o fluxo **Criar conta → Plano → Pagamento → Entrar no painel**. A conta só é criada na API quando o pagamento (simulado) termina, por um endpoint **aberto** (sem token):
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/auth/signup -ContentType "application/json" `
+  -Body '{"fullName":"Maria da Silva","email":"maria@exemplo.com","username":"maria.silva","password":"senha-segura-1","plan":"mensal","acceptedTerms":true}'
+```
+
+- Resposta **201** com `{"username","role","plan"}` (nunca a senha nem o hash). **409** se o usuário ou o e-mail já existe, **400** se algum dado é inválido (plano diferente de `mensal`, `semestral` ou `anual`, senha com menos de 8 caracteres, aceite ausente) e **403** se o cadastro está desligado.
+- **O perfil nunca vem do pedido.** É sempre o configurado em `SIGNUP_ROLE`: `RECEPCIONISTA` por padrão (opera hóspedes, estadias e fichas; não gerencia usuários nem vê a auditoria). `ADMIN` só se você configurar, e então qualquer pessoa que se cadastrar vira administradora. `SIGNUP_ENABLED=false` desliga o cadastro público.
+- **Nenhum dado de cartão chega à API:** o formulário de cartão só valida e guarda na memória do navegador; a API recebe apenas o plano. O pagamento é simulado: nada é cobrado, e uma cobrança real exigiria um gateway com confirmação do servidor.
+- Atenção: o sistema ainda não separa os dados por hotel. Quem se cadastra entra no painel e enxerga os hóspedes e fichas cadastrados. Para uso com dados reais, é preciso separar por hotel ou aprovar cada conta antes de ativar.
+- O cadastro grava nome, e-mail e plano na tabela `app_users` (migração V10); os usuários criados pelo painel ou pelo `scripts\criar-usuario.bat` ficam com esses campos vazios.
+
 ## Privacidade (LGPD): consentimento, auditoria e retenção
 
 **Consentimento.** Cadastrar um hóspede exige `"consentAccepted": true`; sem ele a resposta é **422** e nada é gravado. O cadastro registra o consentimento de `CHECKIN_FNRH` com data e usuário. Criar uma FNRH também exige consentimento ativo (**422** caso contrário). Outros consentimentos, por finalidade (`CHECKIN_FNRH`, `BIOMETRIA_FACIAL`):
