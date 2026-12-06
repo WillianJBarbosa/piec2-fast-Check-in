@@ -59,7 +59,9 @@ function CampoData({ valor, aoMudar }) {
 // Nome do campo como o OCR escreve nos motivos ("nome inferido sem rótulo", "data_nascimento inferido...").
 const CAMPO_DO_MOTIVO = { fullName: 'nome', cpf: 'cpf', dateOfBirth: 'data_nascimento', documentNumber: 'numero_documento' };
 
-export function Conferir({ dados, setDados, fotos, manual, faltou = [], revisar, motivos = [], erro, ocupado, aoEnviar }) {
+export function Conferir({ dados, setDados, fotos, manual, faltou = [], revisar, motivos = [], erro, ocupado, aoEnviar, aoLerDeNovo }) {
+  // Leitura errada demais para corrigir campo a campo: o hóspede pode fotografar tudo de novo (pede confirmação antes de descartar).
+  const [confirmandoNova, setConfirmandoNova] = useState(false);
   // O OCR avisa quando um campo foi "inferido" (o rótulo não foi lido e a leitura é um palpite): esse campo mostra "Confira"
   // até o hóspede corrigir o valor.
   const [lidos] = useState(dados);
@@ -81,7 +83,12 @@ export function Conferir({ dados, setDados, fotos, manual, faltou = [], revisar,
   return (
     <Tela titulo="Confira seus dados"
       aviso={erro ? <Aviso tom="erro">{erro}</Aviso> : null}
-      acoes={<Botao cor="ouro" disabled={ocupado || !completo} onClick={aoEnviar}><Svg nome="check" className="h-9 w-9" />{ocupado ? 'Enviando…' : 'Está tudo certo'}</Botao>}>
+      acoes={<>
+        {aoLerDeNovo && fotos?.frente && (
+          <Botao cor="claro" disabled={ocupado} onClick={() => setConfirmandoNova(true)}><Svg nome="refazer" className="h-8 w-8" />Ler o documento de novo</Botao>
+        )}
+        <Botao cor="ouro" disabled={ocupado || !completo} onClick={aoEnviar}><Svg nome="check" className="h-9 w-9" />{ocupado ? 'Enviando…' : 'Está tudo certo'}</Botao>
+      </>}>
       {(manual || revisar) && (
         <Aviso>
           {manual ? (faltou.length ? (parcial ? `Não conseguimos ler: ${faltou.join(', ')}. O resto foi lido: confira e digite só o que falta, olhando o documento ao lado. A recepção vai conferir.` : `Não conseguimos ler: ${faltou.join(', ')}. Digite seus dados olhando o documento ao lado. A recepção vai conferir.`) : 'Digite seus dados com atenção. A recepção vai conferir com o seu documento.') : (palpite('fullName', dados.fullName) ? 'Não deu para ter certeza do nome: ele pode ter sido lido de outro lugar do documento. Compare com o documento ao lado e corrija se precisar. A recepção também vai conferir.' : 'Alguns dados podem não ter ficado claros. Compare com o seu documento ao lado e corrija o que estiver errado. A recepção também vai conferir.')}
@@ -123,6 +130,19 @@ export function Conferir({ dados, setDados, fotos, manual, faltou = [], revisar,
           </Dado>
         </div>
       </div>
+
+      {confirmandoNova && (
+        <Janela rotulo="Ler o documento de novo" aoFechar={() => setConfirmandoNova(false)}>
+          <div className="flex flex-col gap-5 rounded-3xl bg-white p-6 shadow-cartao sm:p-8">
+            <h2 className="font-titulo text-3xl font-extrabold text-azul-escuro sm:text-4xl">Ler o documento de novo?</h2>
+            <p className="text-2xl leading-snug text-tinta/80">Você vai tirar as fotos outra vez. O que foi lido agora, e o que você corrigiu, será descartado.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Botao cor="claro" onClick={() => setConfirmandoNova(false)}>Não, voltar</Botao>
+              <Botao cor="ouro" onClick={() => { setConfirmandoNova(false); aoLerDeNovo(); }}><Svg nome="refazer" className="h-8 w-8" />Sim, ler de novo</Botao>
+            </div>
+          </div>
+        </Janela>
+      )}
 
       {ampliada && (
         <Janela rotulo={`${ampliada.nome} do documento`} aoFechar={() => setAmpliada(null)} escura largo>
