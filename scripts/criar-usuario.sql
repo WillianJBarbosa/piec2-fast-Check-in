@@ -3,7 +3,7 @@
 --
 -- COMO USAR (pgAdmin): abra o banco fast_checkin > Query Tool > cole este arquivo > edite os três valores
 -- entre aspas logo abaixo (usuário, senha e perfil) > clique em Executar (F5).
--- Pelo PowerShell é mais simples: dê dois cliques em criar-usuario.bat, que pergunta tudo.
+-- Pelo PowerShell é mais simples: dê dois cliques em scripts\criar-usuario.bat, que pergunta tudo.
 --
 -- Regras da API: usuário de 3 a 60 caracteres (gravado em minúsculas), senha com pelo menos 8 caracteres e
 -- perfil ADMIN, RECEPCIONISTA ou TOTEM. A senha é guardada como hash BCrypt, o mesmo formato que a API usa.

@@ -8,7 +8,7 @@ O visual foi refeito para combinar com o site de apresentação (`site-fast-chec
 
 O painel só usa dados reais quando você o abre com `npm.cmd run dev` (ou pelo `iniciar.bat`), com a API Java e o PostgreSQL no ar: nesse modo não existe a faixa amarela de demonstração e o login confere o usuário no banco. Se a API estiver desligada, a tela de entrada avisa em vez de dar erro solto.
 
-**Primeiro acesso, senha esquecida ou banco sem usuários:** o administrador inicial só é criado quando a tabela de usuários está vazia (a API usa `ADMIN_USERNAME` e `ADMIN_PASSWORD`). Para criar ou redefinir um usuário direto no banco, use o `criar-usuario.bat` (fica na raiz do repositório, junto do `iniciar.bat`): ele pergunta usuário, perfil e senha. Quem já entra como administrador cria os outros usuários pela tela **Usuários** do painel.
+**Primeiro acesso, senha esquecida ou banco sem usuários:** o administrador inicial só é criado quando a tabela de usuários está vazia (a API usa `ADMIN_USERNAME` e `ADMIN_PASSWORD`). Para criar ou redefinir um usuário direto no banco, use o `scripts\criar-usuario.bat` (fica na pasta `scripts`, ao lado dos outros atalhos): ele pergunta usuário, perfil e senha. Quem já entra como administrador cria os outros usuários pela tela **Usuários** do painel.
 
 ## Ver o painel sem a API (modo demonstração)
 

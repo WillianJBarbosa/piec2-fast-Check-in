@@ -1,11 +1,11 @@
 @echo off
 rem Liga o rosto rapido: FACIAL_DETECTOR=yunet no .env, com o retinaface como reserva quando o yunet nao achar o rosto.
-rem No seu notebook a comparacao cai de uns 43 s para menos de 1 s. Para voltar ao modo antigo: desfazer-rosto-rapido.bat
-rem Antes de ligar, rode testar-pessoa-diferente.bat com a foto de outra pessoa: o resultado nao pode ser "compativel".
+rem No seu notebook a comparacao cai de uns 43 s para menos de 1 s. Para voltar ao modo antigo: scripts\desfazer-rosto-rapido.bat
+rem Antes de ligar, rode scripts\testar-pessoa-diferente.bat com a foto de outra pessoa: o resultado nao pode ser "compativel".
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 if not exist ".env" (
-  echo Nao achei o arquivo .env nesta pasta. Abra este arquivo de dentro da pasta do projeto.
+  echo Nao achei o arquivo .env na pasta do projeto.
   goto fim
 )
 echo Antes:

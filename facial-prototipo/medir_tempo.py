@@ -15,7 +15,7 @@ detecção em menos de 1 s. Este script mostra as duas opções lado a lado (tem
 Imprime só tempos, tamanhos e contagens: nenhuma imagem é gravada ou mostrada. Use apenas fotos suas ou de quem autorizou.
 Na 1ª vez o DeepFace pode baixar os pesos dos modelos (isso entra no tempo); rode duas vezes para ver o tempo real.
 
-Para um número limpo, pare os serviços e feche outros programas pesados antes (o medir-desempenho.bat avisa).
+Para um número limpo, pare os serviços e feche outros programas pesados antes (o scripts/medir-desempenho.bat avisa).
 """
 import argparse
 import importlib.metadata

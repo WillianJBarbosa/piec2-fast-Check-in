@@ -1,10 +1,10 @@
 @echo off
 rem Liga a leitura rapida do RG: OCR_CANVAS_SIZE=1600 no .env (a deteccao do texto usa uma imagem menor).
-rem No seu RG de teste: de 38 s para 20 s com os mesmos 4 campos. Para voltar ao modo completo: desfazer-ocr-rapido.bat
+rem No seu RG de teste: de 38 s para 20 s com os mesmos 4 campos. Para voltar ao modo completo: scripts\desfazer-ocr-rapido.bat
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 if not exist ".env" (
-  echo Nao achei o arquivo .env nesta pasta. Abra este arquivo de dentro da pasta do projeto.
+  echo Nao achei o arquivo .env na pasta do projeto.
   goto fim
 )
 echo Antes:

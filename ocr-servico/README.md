@@ -86,7 +86,7 @@ Erros, sempre `{"codigo", "mensagem"}`:
 
 ## Onde o tempo vai
 
-Cada leitura escreve no log uma linha só com números: `ocr etapas preparo_ms=... leitura_ms=... extracao_ms=... largura=... altura=...` (preparo da imagem, EasyOCR, extração dos campos e tamanho da imagem recebida), e `ocr esperou a vez ms=...` quando ficou na fila por 1 s ou mais. Para medir neste computador, separando carga do modelo, preparo, detecção e reconhecimento de texto, e testando variantes mais leves, rode `medir-desempenho.bat` na raiz (ou `python ..\ocr-prototipo\medir_tempo.py` com o `.venv` desta pasta). Para decidir se vale reduzir a detecção, rode `medir-desempenho.bat -Canvas -Frente C:\caminho\frente.jpg -Verso C:\caminho\verso.jpg` com fotos de um documento seu: ele compara o padrão com `OCR_CANVAS_SIZE=1600` e `1280` e recomenda um valor só se todos os campos continuarem iguais.
+Cada leitura escreve no log uma linha só com números: `ocr etapas preparo_ms=... leitura_ms=... extracao_ms=... largura=... altura=...` (preparo da imagem, EasyOCR, extração dos campos e tamanho da imagem recebida), e `ocr esperou a vez ms=...` quando ficou na fila por 1 s ou mais. Para medir neste computador, separando carga do modelo, preparo, detecção e reconhecimento de texto, e testando variantes mais leves, rode `scripts\medir-desempenho.bat` (ou `python ..\ocr-prototipo\medir_tempo.py` com o `.venv` desta pasta). Para decidir se vale reduzir a detecção, rode `scripts\medir-desempenho.bat -Canvas -Frente C:\caminho\frente.jpg -Verso C:\caminho\verso.jpg` com fotos de um documento seu: ele compara o padrão com `OCR_CANVAS_SIZE=1600` e `1280` e recomenda um valor só se todos os campos continuarem iguais.
 
 ## Privacidade
 

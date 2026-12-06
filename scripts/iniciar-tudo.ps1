@@ -3,14 +3,14 @@
   Normalmente voce nem precisa abrir este arquivo: de dois cliques em iniciar.bat.
 
   Uso (na pasta do repositorio):
-      .\iniciar-tudo.ps1                  # sobe tudo e abre o painel e o totem no navegador
-      .\iniciar-tudo.ps1 -Celular         # o totem fica acessivel para o celular (mesma rede Wi-Fi), em HTTP
-      .\iniciar-tudo.ps1 -Https           # igual ao -Celular, mas em HTTPS: tablet e celular so abrem a camera em HTTPS (iniciar-tablet.bat)
-      .\iniciar-tudo.ps1 -FalhasPms 2     # o PMS simulado falha 2 vezes antes de aceitar (mostra as tentativas)
-      .\iniciar-tudo.ps1 -SemServicos     # so API e painel
-      .\iniciar-tudo.ps1 -SemNavegador    # nao abre o navegador sozinho
+      .\scripts\iniciar-tudo.ps1                  # sobe tudo e abre o painel e o totem no navegador
+      .\scripts\iniciar-tudo.ps1 -Celular         # o totem fica acessivel para o celular (mesma rede Wi-Fi), em HTTP
+      .\scripts\iniciar-tudo.ps1 -Https           # igual ao -Celular, mas em HTTPS: tablet e celular so abrem a camera em HTTPS (iniciar-tablet.bat)
+      .\scripts\iniciar-tudo.ps1 -FalhasPms 2     # o PMS simulado falha 2 vezes antes de aceitar (mostra as tentativas)
+      .\scripts\iniciar-tudo.ps1 -SemServicos     # so API e painel
+      .\scripts\iniciar-tudo.ps1 -SemNavegador    # nao abre o navegador sozinho
   Servico que ja estiver rodando nao e aberto de novo. Para parar tudo: parar.bat.
-  Sem usuario para entrar no painel (primeiro acesso, senha esquecida)? De dois cliques em criar-usuario.bat.
+  Sem usuario para entrar no painel (primeiro acesso, senha esquecida)? De dois cliques em scripts\criar-usuario.bat.
   Na primeira vez cria o arquivo .env (ignorado pelo git) com chaves aleatorias.
 #>
 param(
@@ -23,14 +23,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($Https) { $Celular = $true }
-$raiz = $PSScriptRoot
+$raiz = Split-Path -Parent $PSScriptRoot
 $envFile = Join-Path $raiz '.env'
 
 # 0) Estes arquivos precisam estar na pasta do projeto (a que tem o pom.xml e o .env.example), nao na pasta Downloads.
 if (-not (Test-Path (Join-Path $raiz 'pom.xml')) -or -not (Test-Path (Join-Path $raiz '.env.example'))) {
-    Write-Host 'Estes arquivos precisam ficar DENTRO da pasta do projeto (a pasta que tem o pom.xml, o .env.example e as pastas painel-fast-checkin e totem-fast-checkin).' -ForegroundColor Red
+    Write-Host 'A pasta scripts precisa ficar DENTRO da pasta do projeto (a que tem o pom.xml, o .env.example e as pastas painel-fast-checkin e totem-fast-checkin).' -ForegroundColor Red
     Write-Host "Pasta atual: $raiz"
-    Write-Host 'Copie todos os arquivos do zip (iniciar.bat, iniciar-tudo.ps1, parar.bat, criar-usuario.bat...) para a pasta do projeto e rode de novo.'
+    Write-Host 'Copie o iniciar.bat, o parar.bat e a pasta scripts para a pasta do projeto e rode de novo.'
     exit 1
 }
 $utf8 = New-Object Text.UTF8Encoding($false)
@@ -218,7 +218,7 @@ if ($falhou -notcontains 'API') {
         Invoke-RestMethod -Method Post -Uri 'http://localhost:8080/api/v1/auth/login' -ContentType 'application/json' -Body $corpo -TimeoutSec 15 | Out-Null
         Write-Host ("  OK       Login do painel ({0})" -f $uLogin) -ForegroundColor Green
     } catch {
-        Write-Host ("  AVISO    O usuario '{0}' do .env nao conseguiu entrar (ele pode ja existir com outra senha, ou o banco esta sem usuarios). De dois cliques em criar-usuario.bat para criar ou redefinir." -f $uLogin) -ForegroundColor Yellow
+        Write-Host ("  AVISO    O usuario '{0}' do .env nao conseguiu entrar (ele pode ja existir com outra senha, ou o banco esta sem usuarios). De dois cliques em scripts\criar-usuario.bat para criar ou redefinir." -f $uLogin) -ForegroundColor Yellow
     }
 }
 Write-Host ''

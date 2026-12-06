@@ -1,16 +1,16 @@
 # Mede, neste computador, onde o tempo vai na leitura do documento (OCR) e na comparacao do rosto.
-# Uso:  .\medir-desempenho.ps1 [-Rapido] [-Foto caminho\da\sua\selfie.jpg]
-#       .\medir-desempenho.ps1 -Canvas [-Frente frente.jpg [-Verso verso.jpg]]   (so o OCR: da para reduzir a imagem da deteccao?)
-#       .\medir-desempenho.ps1 -So rosto -Foto selfie.jpg [-Documento frente_do_rg.jpg]   (so o rosto; com -Documento compara selfie x documento)
-#       .\medir-desempenho.ps1 -Canvas -Frente f.jpg -Verso v.jpg -Esperado esperado.json   (confere tambem os campos lidos)
-#       .\medir-desempenho.ps1 -So rosto -Foto selfie.jpg -Documento rg.jpg -Lado selfie_de_lado.jpg   (testa tambem a prova de vida)
-#       .\medir-desempenho.ps1 -So rosto -SoComparar -CompletoLento -Foto selfie.jpg -Documento foto_de_outra_pessoa.jpg   (teste de pessoa diferente)
+# Uso:  .\scripts\medir-desempenho.ps1 [-Rapido] [-Foto caminho\da\sua\selfie.jpg]
+#       .\scripts\medir-desempenho.ps1 -Canvas [-Frente frente.jpg [-Verso verso.jpg]]   (so o OCR: da para reduzir a imagem da deteccao?)
+#       .\scripts\medir-desempenho.ps1 -So rosto -Foto selfie.jpg [-Documento frente_do_rg.jpg]   (so o rosto; com -Documento compara selfie x documento)
+#       .\scripts\medir-desempenho.ps1 -Canvas -Frente f.jpg -Verso v.jpg -Esperado esperado.json   (confere tambem os campos lidos)
+#       .\scripts\medir-desempenho.ps1 -So rosto -Foto selfie.jpg -Documento rg.jpg -Lado selfie_de_lado.jpg   (testa tambem a prova de vida)
+#       .\scripts\medir-desempenho.ps1 -So rosto -SoComparar -CompletoLento -Foto selfie.jpg -Documento foto_de_outra_pessoa.jpg   (teste de pessoa diferente)
 # O resultado aparece na tela e fica em medir-desempenho.txt (so tempos e dados do computador, nada pessoal).
 # Para um numero limpo, feche os servicos (OCR e facial) e programas pesados antes; depois, se quiser, rode de novo com tudo ligado.
 param([switch]$Rapido, [switch]$Canvas, [string]$Foto = '', [string]$Frente = '', [string]$Verso = '', [string]$Documento = '', [string]$Esperado = '', [string]$Lado = '', [string]$So = '', [switch]$SoComparar, [switch]$CompletoLento)
 
 $ErrorActionPreference = 'Continue'
-$raiz = Split-Path -Parent $MyInvocation.MyCommand.Path
+$raiz = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $saida = Join-Path $raiz 'medir-desempenho.txt'
 $env:PYTHONIOENCODING = 'utf-8'
 $env:TF_CPP_MIN_LOG_LEVEL = '2'

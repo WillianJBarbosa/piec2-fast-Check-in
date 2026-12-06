@@ -1,6 +1,6 @@
 <#
-  Para tudo o que o iniciar-tudo.ps1 abriu: fecha as janelas e encerra os servicos.
-  Uso: parar.bat (ou .\parar-tudo.ps1)
+  Para tudo o que o scripts\iniciar-tudo.ps1 abriu: fecha as janelas e encerra os servicos.
+  Uso: parar.bat (ou .\scripts\parar-tudo.ps1)
 #>
 $titulos = 'API Fast Check-in', 'Servico OCR', 'Servico Facial', 'PMS simulado', 'Painel', 'Totem', 'Site'
 
