@@ -3,7 +3,7 @@ rem Liga ou desliga a depuracao do OCR. Ligada, o servico grava as linhas que le
 rem ocr-prototipo\amostras\ultima-leitura.txt e guarda, em ocr-prototipo\amostras\capturas, a imagem exata que o totem
 rem enviou, com um .txt ao lado (campos tirados e linhas lidas). Ficam as 12 ultimas; as mais antigas sao apagadas.
 rem Tem dados do documento; a pasta amostras nao vai para o GitHub. Rode de novo para desligar (apaga tudo isso).
-cd /d "%~dp0"
+cd /d "%~dp0.."
 set "FLAG=ocr-prototipo\amostras\DEPURAR.txt"
 if exist "%FLAG%" goto desligar
 type nul > "%FLAG%"

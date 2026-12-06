@@ -99,7 +99,7 @@ def _nome_da_captura():
 def _guardar_captura_para_depuracao(dados, linhas, resultado, tempos):
     """Junto com o DEPURAR.txt: guarda a imagem exata que chegou (no totem, frente e verso empilhados), os campos que o
     extrator tirou e as linhas que o OCR leu em ocr-prototipo/amostras/capturas/ (as 12 últimas). Com isso dá para repetir
-    a mesma leitura depois, em outras configurações ou com o extrator corrigido (diagnosticar-leitura.bat --imagem ...).
+    a mesma leitura depois, em outras configurações ou com o extrator corrigido (scripts/diagnosticar-leitura.bat --imagem ...).
     Contém dados pessoais: é opt-in, fica numa pasta fora do git e nada disso vai para o log."""
     try:
         if not (_AMOSTRAS / "DEPURAR.txt").exists():

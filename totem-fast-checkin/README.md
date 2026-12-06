@@ -25,7 +25,7 @@ Se o hóspede **não aceita a biometria**, nenhuma foto do rosto é tirada e a r
 Eles não se chamam direto: os dois usam a API. O totem cria a ficha (`POST /fnrh-registrations/from-document`) e, se houver aceite, registra o consentimento facial e chama `face-check` (em segundo plano, com nova tentativa se o serviço estiver ocupado). O painel lista as fichas (atualiza a cada 10 s) e a recepção confirma (`POST /{id}/confirm`). O totem consulta a ficha a cada 5 s (`GET /fnrh-registrations/{id}`) e muda a tela quando o status vira `CONFIRMED`.
 
 ## Como rodar
-Use o `iniciar-tudo.ps1` da raiz do projeto, ou manualmente:
+Use o `iniciar.bat` da raiz do projeto (ele chama o `scripts\iniciar-tudo.ps1`), ou manualmente:
 1. API Java em `localhost:8080`, o serviço de OCR em `127.0.0.1:8001` e o serviço facial em `127.0.0.1:8002`, com as chaves iguais às da API.
 2. No painel (perfil Administrador), crie em **Usuários** um usuário com o perfil **Totem**. Crie também um hotel.
 3. Neste projeto: `copy .env.example .env` e preencha o usuário e a senha do totem. Não use o `admin` nem um Recepcionista.

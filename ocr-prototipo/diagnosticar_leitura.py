@@ -4,14 +4,14 @@
     python diagnosticar_leitura.py --so meu_rg        (só esse documento)
     python diagnosticar_leitura.py --saida ../medir-leitura.txt
     python diagnosticar_leitura.py --capturas 2 --como meu_rg   (as 2 últimas imagens que o totem enviou, gravadas em
-                                                      amostras/capturas/ quando o depurar-ocr.bat está ligado, conferidas
+                                                      amostras/capturas/ quando o scripts/depurar-ocr.bat está ligado, conferidas
                                                       com amostras/meu_rg_esperado.json)
     python diagnosticar_leitura.py --imagem foto.jpg  (uma imagem que já está pronta, empilhada como o totem envia)
 
 O totem junta a frente (em cima) e o verso (embaixo) numa imagem só, com 1600 px de largura, e manda para o serviço de OCR.
 Este script monta a mesma imagem (inclusive o JPEG com qualidade 90 do totem) e lê em quatro configurações:
 
-    1. empilhada, detecção em 1600 px (o OCR_CANVAS_SIZE=1600 do ativar-ocr-rapido.bat);
+    1. empilhada, detecção em 1600 px (o OCR_CANVAS_SIZE=1600 do scripts/ativar-ocr-rapido.bat);
     2. empilhada, detecção em 2000 px;
     3. empilhada, detecção em 2560 px (o padrão do EasyOCR, sem redução);
     4. frente e verso lidos separadamente, detecção em 1600 px.
@@ -215,7 +215,7 @@ def main(argv=None):
                                   **({"esperado": gabarito} if gabarito else {"esperado": proprio} if proprio.exists() else {})}
         if not pares:
             avisar(f"Nao achei imagens para ler (capturas em {Path(args.pasta) / 'capturas'}). "
-                   "Ligue o depurar-ocr.bat, leia um documento no totem e tente de novo.")
+                   "Ligue o scripts/depurar-ocr.bat, leia um documento no totem e tente de novo.")
             return 1
     else:
         pares = achar_pares(args.pasta, set(args.so) if args.so else None)

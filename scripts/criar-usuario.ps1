@@ -1,11 +1,11 @@
 <#
   Cria um usuario do Fast Check-in direto no PostgreSQL. Se o nome ja existir, redefine a senha, o perfil e
   reativa o usuario. Serve para o primeiro acesso, para quem esqueceu a senha ou quando nao existe nenhum admin.
-  Normalmente voce nem precisa abrir este arquivo: de dois cliques em criar-usuario.bat e responda as perguntas.
+  Normalmente voce nem precisa abrir este arquivo: de dois cliques em scripts\criar-usuario.bat e responda as perguntas.
 
   Uso (na pasta do repositorio, a mesma do iniciar.bat):
-      .\criar-usuario.ps1
-      .\criar-usuario.ps1 -UsuarioBanco postgres    # se aparecer "permission denied to create extension"
+      .\scripts\criar-usuario.ps1
+      .\scripts\criar-usuario.ps1 -UsuarioBanco postgres    # se aparecer "permission denied to create extension"
   Le DB_URL, DB_USERNAME e DB_PASSWORD do arquivo .env (o mesmo da API). A senha do usuario novo e guardada como
   hash BCrypt, o mesmo formato que a API usa, e nao aparece na tela nem no .env.
   Precisa do psql (vem com o PostgreSQL) ou do banco rodando no Docker (container fast-checkin-db).
@@ -16,7 +16,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$raiz = $PSScriptRoot
+$raiz = Split-Path -Parent $PSScriptRoot
 $envFile = Join-Path $raiz '.env'
 
 function Ler-Senha([string]$pergunta) {
@@ -60,7 +60,7 @@ if (-not $psql -and (Get-Command docker -ErrorAction SilentlyContinue)) {
 }
 if (-not $psql -and -not $docker) {
     Write-Host 'Nao achei o psql nem o banco no Docker (container fast-checkin-db).' -ForegroundColor Red
-    Write-Host 'Alternativa: abra o pgAdmin, entre no banco fast_checkin > Query Tool, cole o arquivo criar-usuario.sql, edite usuario, senha e perfil e execute.'
+    Write-Host 'Alternativa: abra o pgAdmin, entre no banco fast_checkin > Query Tool, cole o arquivo scripts\criar-usuario.sql, edite usuario, senha e perfil e execute.'
     exit 1
 }
 
@@ -124,7 +124,7 @@ if ($codigo -ne 0) {
     Write-Host ''
     Write-Host 'Nao deu certo.' -ForegroundColor Red
     if ($texto -match 'permission denied|permiss.o negada|must be superuser|superusu.rio') {
-        Write-Host 'Dica: o usuario do banco nao pode criar a extensao pgcrypto. Rode de novo como administrador do PostgreSQL:  .\criar-usuario.ps1 -UsuarioBanco postgres'
+        Write-Host 'Dica: o usuario do banco nao pode criar a extensao pgcrypto. Rode de novo como administrador do PostgreSQL:  .\scripts\criar-usuario.ps1 -UsuarioBanco postgres'
     } elseif ($texto -match 'password authentication failed|autentica..o do tipo senha falhou|falha na autentica') {
         Write-Host "Senha do banco incorreta. Confira DB_PASSWORD no arquivo .env (usuario do banco: $UsuarioBanco)."
     } elseif ($texto -match 'Connection refused|conex.o recusada|could not connect|n.o foi poss.vel conectar|connection to server') {
