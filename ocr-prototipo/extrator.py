@@ -957,7 +957,10 @@ def _nome_sem_rotulo(linhas):
     melhor = max(pontos[i] for i in validas)
     if melhor == 0 and len(validas) > 1:
         return None
-    escolhida = next(i for i in validas if pontos[i] == melhor)  # empate: a que vem primeiro
+    empatadas = [i for i in validas if pontos[i] == melhor]
+    # Empate: a linha de leitura limpa vence a de estilo estragado. O cabeçalho mal lido (PoUCIA Civil De Peanambuco...) vem
+    # antes do nome e empatava com ele na pista "primeira de três"; só depois, a que vem primeiro.
+    escolhida = next((i for i in empatadas if not _estilo_misturado(linhas[i])), empatadas[0])
     return {"valor": _limpar_nome(linhas[escolhida]), "origem": "inferido"}
 
 
