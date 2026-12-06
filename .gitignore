@@ -16,3 +16,4 @@ facial-prototipo/amostras/*
 !facial-prototipo/amostras/.gitkeep
 facial-prototipo/pares.csv
 facial-prototipo/razoes.json
+medir-*.txt
